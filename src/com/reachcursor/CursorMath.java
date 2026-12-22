@@ -89,6 +89,20 @@ public final class CursorMath {
     }
 
     /**
+     * Computes {x, y} top-left window coordinates for a square tracker centered on (rawX, rawY),
+     * clamped so the tracker remains fully within display bounds.
+     */
+    public static int[] computeTrackerWindowPos(
+            float rawX, float rawY, int trackerSizePx, int screenW, int screenH) {
+        float half = trackerSizePx / 2f;
+        float[] center = computeTrackerCenter(rawX, rawY, half, screenW, screenH);
+        return new int[] {
+                Math.round(center[0] - half),
+                Math.round(center[1] - half)
+        };
+    }
+
+    /**
      * Computes {topY, height} for an edge trigger strip so it never clips off-screen
      * even in short landscape orientations.
      */

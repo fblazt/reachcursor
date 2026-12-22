@@ -63,6 +63,10 @@ public final class HoldGestureController {
         return holdActive;
     }
 
+    public boolean isDragUnlocked() {
+        return dragUnlocked;
+    }
+
     public boolean shouldIgnoreOutsideTouch() {
         return isDispatchingGesture
                 || holdActive
@@ -167,6 +171,10 @@ public final class HoldGestureController {
     public void updateHoldTarget(float x, float y) {
         this.targetX = x;
         this.targetY = y;
+        if (!dragUnlocked
+                && !CursorMath.isInsideDeadzone(anchorX, anchorY, x, y, deadzonePx)) {
+            dragUnlocked = true;
+        }
     }
 
     public void releaseRealTimeHold() {

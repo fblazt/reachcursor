@@ -231,6 +231,7 @@ public final class ReachCursorService extends AccessibilityService {
             public void onSummonDrag(float dx, float dy, float rawX, float rawY) {
                 if (cursorActive) {
                     moveCursorBy(dx, dy);
+                    moveTrackerTo(rawX, rawY);
                 }
             }
 
@@ -239,6 +240,10 @@ public final class ReachCursorService extends AccessibilityService {
                 if (cursorActive) {
                     setTriggersTouchable(false);
                     resetAutoHideTimer();
+                    Log.i(TAG, "SummonEnd tracker=("
+                            + (trackerParams.x + trackerParams.width / 2) + ","
+                            + (trackerParams.y + trackerParams.height / 2) + ")"
+                            + " cursor=(" + Math.round(cursorX) + "," + Math.round(cursorY) + ")");
                 }
             }
         };
@@ -265,13 +270,18 @@ public final class ReachCursorService extends AccessibilityService {
             }
 
             @Override
-            public void onCursorMove(float dx, float dy) {
+            public void onCursorMove(float dx, float dy, float rawX, float rawY) {
                 moveCursorBy(dx, dy);
+                moveTrackerTo(rawX, rawY);
             }
 
             @Override
             public void onCursorMoveEnd() {
                 resetAutoHideTimer();
+                Log.i(TAG, "TrackerMoveEnd tracker=("
+                        + (trackerParams.x + trackerParams.width / 2) + ","
+                        + (trackerParams.y + trackerParams.height / 2) + ")"
+                        + " cursor=(" + Math.round(cursorX) + "," + Math.round(cursorY) + ")");
             }
 
             @Override
@@ -285,8 +295,8 @@ public final class ReachCursorService extends AccessibilityService {
             }
 
             @Override
-            public void onHoldMove(float dx, float dy) {
-                handleHoldMove(dx, dy);
+            public void onHoldMove(float dx, float dy, float rawX, float rawY) {
+                handleHoldMove(dx, dy, rawX, rawY);
             }
 
             @Override
@@ -366,10 +376,10 @@ public final class ReachCursorService extends AccessibilityService {
         cursorY = initialCursor[1];
 
         int trackerSize = dp(TRACKER_SIZE_DP);
-        float[] trackerCenter = CursorMath.computeTrackerCenter(
-                thumbRawX, thumbRawY, trackerSize / 2f, screenW, screenH);
-        trackerParams.x = Math.round(trackerCenter[0] - trackerSize / 2f);
-        trackerParams.y = Math.round(trackerCenter[1] - trackerSize / 2f);
+        int[] trackerPos = CursorMath.computeTrackerWindowPos(
+                thumbRawX, thumbRawY, trackerSize, screenW, screenH);
+        trackerParams.x = trackerPos[0];
+        trackerParams.y = trackerPos[1];
         trackerParams.width = trackerSize;
         trackerParams.height = trackerSize;
         trackerParams.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
@@ -384,8 +394,21 @@ public final class ReachCursorService extends AccessibilityService {
         playHaptic(VibrationEffect.EFFECT_TICK);
         resetAutoHideTimer();
         Log.i(TAG, "Summon " + (fromLeftEdge ? "left" : "right")
-                + " tracker=(" + Math.round(trackerCenter[0]) + "," + Math.round(trackerCenter[1]) + ")"
+                + " tracker=(" + (trackerPos[0] + trackerSize / 2) + "," + (trackerPos[1] + trackerSize / 2) + ")"
                 + " cursor=(" + Math.round(cursorX) + "," + Math.round(cursorY) + ")");
+    }
+
+    private void moveTrackerTo(float rawX, float rawY) {
+        if (trackerView == null || trackerParams == null || !cursorActive) {
+            return;
+        }
+        int trackerSize = trackerParams.width > 0 ? trackerParams.width : dp(TRACKER_SIZE_DP);
+        int[] pos = CursorMath.computeTrackerWindowPos(rawX, rawY, trackerSize, screenW, screenH);
+        if (pos[0] != trackerParams.x || pos[1] != trackerParams.y) {
+            trackerParams.x = pos[0];
+            trackerParams.y = pos[1];
+            safeUpdateLayout(trackerView, trackerParams);
+        }
     }
 
     private void moveCursorBy(float dx, float dy) {
@@ -470,7 +493,7 @@ public final class ReachCursorService extends AccessibilityService {
         cursorOverlay.setBadgeMode(CursorOverlayView.BADGE_RELEASE);
     }
 
-    private void handleHoldMove(float dx, float dy) {
+    private void handleHoldMove(float dx, float dy, float rawX, float rawY) {
         if (waitingForFixedRelease) {
             return;
         }
@@ -480,6 +503,9 @@ public final class ReachCursorService extends AccessibilityService {
         cursorY = next[1];
         cursorOverlay.setCursorPosition(cursorX, cursorY);
         holdController.updateHoldTarget(cursorX, cursorY);
+        if (holdController.isDragUnlocked()) {
+            moveTrackerTo(rawX, rawY);
+        }
     }
 
     private void handleHoldReleased(boolean aborted) {

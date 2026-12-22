@@ -17,11 +17,11 @@ public final class TrackerView extends View {
 
     public interface Listener {
         void onInteractionStart();
-        void onCursorMove(float dx, float dy);
+        void onCursorMove(float dx, float dy, float rawX, float rawY);
         void onCursorMoveEnd();
         void onShortTap();
         void onHoldTriggered();
-        void onHoldMove(float dx, float dy);
+        void onHoldMove(float dx, float dy, float rawX, float rawY);
         void onHoldReleased(boolean aborted);
         void onOutsideTouch();
     }
@@ -179,12 +179,12 @@ public final class TrackerView extends View {
                     if (dist > moveThresholdPx) {
                         handler.removeCallbacks(holdRunnable);
                         state = STATE_MOVING_CURSOR;
-                        listener.onCursorMove(dx, dy);
+                        listener.onCursorMove(dx, dy, rawX, rawY);
                     }
                 } else if (state == STATE_MOVING_CURSOR) {
-                    listener.onCursorMove(dx, dy);
+                    listener.onCursorMove(dx, dy, rawX, rawY);
                 } else if (state == STATE_HOLD_ACTIVE) {
-                    listener.onHoldMove(dx, dy);
+                    listener.onHoldMove(dx, dy, rawX, rawY);
                 }
                 return true;
             }

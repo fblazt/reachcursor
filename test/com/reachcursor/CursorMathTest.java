@@ -10,6 +10,7 @@ public final class CursorMathTest {
         testScaledCursor();
         testInitialCursor();
         testTrackerCenter();
+        testTrackerWindowPos();
         testTriggerBounds();
         testDeadzone();
         testPointInRect();
@@ -65,6 +66,20 @@ public final class CursorMathTest {
         float[] center = CursorMath.computeTrackerCenter(500f, 1200f, 114f, 1080, 2400);
         assertFloatEquals(500f, center[0], "tracker center x");
         assertFloatEquals(1200f, center[1], "tracker center y");
+    }
+
+    private static void testTrackerWindowPos() {
+        int[] leftBottom = CursorMath.computeTrackerWindowPos(10f, 2395f, 228, 1080, 2400);
+        assertIntEquals(0, leftBottom[0], "window pos clamp left");
+        assertIntEquals(2172, leftBottom[1], "window pos clamp bottom");
+
+        int[] rightTop = CursorMath.computeTrackerWindowPos(1070f, 10f, 228, 1080, 2400);
+        assertIntEquals(852, rightTop[0], "window pos clamp right");
+        assertIntEquals(0, rightTop[1], "window pos clamp top");
+
+        int[] mid = CursorMath.computeTrackerWindowPos(520f, 1750f, 228, 1080, 2400);
+        assertIntEquals(406, mid[0], "window pos mid x");
+        assertIntEquals(1636, mid[1], "window pos mid y");
     }
 
     private static void testTriggerBounds() {
