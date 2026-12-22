@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <color name="m3_surface_light">#F7F9FC</color>
-    <color name="m3_surface_dark">#111318</color>
-    <color name="m3_primary_light">#2B5EA7</color>
-    <color name="m3_primary_dark">#AAC7FF</color>
-</resources>
