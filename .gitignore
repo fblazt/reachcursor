@@ -1,5 +1,8 @@
-# Build outputs & signing artifacts
+# Gradle & Android build outputs
+.gradle/
 build/
+app/build/
+local.properties
 *.apk
 *.aab
 *.dex
