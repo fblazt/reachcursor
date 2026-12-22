@@ -69,6 +69,7 @@ public final class MainActivity extends Activity {
         prefs = new Prefs(this);
         theme = MaterialYouTheme.from(this);
         density = getResources().getDisplayMetrics().density;
+        Log.i(TAG, "Theme loaded " + theme.debugSummary());
 
         FrameLayout outerRoot = new FrameLayout(this);
         outerRoot.setBackgroundColor(theme.surface);
@@ -121,6 +122,11 @@ public final class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        MaterialYouTheme latest = MaterialYouTheme.from(this);
+        if (!theme.samePalette(latest)) {
+            recreate();
+            return;
+        }
         refreshServiceStatus();
         refreshEdgeGuides();
     }

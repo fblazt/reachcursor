@@ -48,6 +48,7 @@ public final class ReachCursorService extends AccessibilityService {
     private TrackerView trackerView;
     private WindowManager.LayoutParams trackerParams;
     private CursorOverlayView cursorOverlay;
+    private MaterialYouTheme activeTheme;
 
     private int screenW = 1080;
     private int screenH = 2400;
@@ -331,16 +332,22 @@ public final class ReachCursorService extends AccessibilityService {
         trackerParams = OverlayParams.forTracker(0, 0, trackerSize);
         trackerView.setVisibility(View.GONE);
         windowManager.addView(trackerView, trackerParams);
+        refreshOverlayTheme();
     }
 
     private void refreshOverlayTheme() {
-        MaterialYouTheme theme = MaterialYouTheme.from(this);
+        MaterialYouTheme next = MaterialYouTheme.from(this);
+        if (activeTheme != null && activeTheme.samePalette(next)) {
+            return;
+        }
+        activeTheme = next;
         if (cursorOverlay != null) {
-            cursorOverlay.applyTheme(theme);
+            cursorOverlay.applyTheme(next);
         }
         if (trackerView != null) {
-            trackerView.applyTheme(theme);
+            trackerView.applyTheme(next);
         }
+        Log.i(TAG, "Overlay theme updated " + next.debugSummary());
     }
 
     private void applyPrefs() {
@@ -381,6 +388,7 @@ public final class ReachCursorService extends AccessibilityService {
     }
 
     private void summonCursor(boolean fromLeftEdge, float thumbRawX, float thumbRawY) {
+        refreshOverlayTheme();
         cursorActive = true;
         fingerDown = true;
         waitingForFixedRelease = false;

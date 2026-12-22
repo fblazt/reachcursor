@@ -2,11 +2,13 @@ package com.reachcursor;
 
 import android.content.Context;
 import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.graphics.drawable.GradientDrawable;
 
 /**
- * Single source of truth for Material You (Material 3 Expressive) Light & Dark tokens,
- * using a Mineral Cobalt-Slate + warm amber HOLD palette.
+ * Single source of truth for Material You (Material 3 Expressive) Light & Dark tokens.
+ * Resolves live Android 14+ (API 34+) system dynamic color roles (wallpaper/accent palette)
+ * with Mineral Cobalt-Slate + warm amber fallbacks.
  */
 public final class MaterialYouTheme {
 
@@ -35,53 +37,105 @@ public final class MaterialYouTheme {
     public final int tertiaryContainer;
     public final int onTertiaryContainer;
 
-    private MaterialYouTheme(boolean isDark) {
+    private MaterialYouTheme(Context context, boolean isDark) {
         this.isDark = isDark;
         if (isDark) {
-            surface = 0xFF111318;
-            surfaceContainerLow = 0xFF191C20;
-            surfaceContainer = 0xFF1D2024;
-            surfaceContainerHigh = 0xFF282A2F;
-            surfaceContainerHighest = 0xFF33353A;
-            onSurface = 0xFFE2E2E9;
-            onSurfaceVariant = 0xFFC3C6CF;
-            outline = 0xFF8D9199;
-            outlineVariant = 0xFF43474E;
-            primary = 0xFFAAC7FF;
-            onPrimary = 0xFF003063;
-            primaryContainer = 0xFF0D468D;
-            onPrimaryContainer = 0xFFD6E3FF;
-            secondaryContainer = 0xFF3B4858;
-            onSecondaryContainer = 0xFFD8E3F8;
-            tertiary = 0xFFFFB951;
-            tertiaryContainer = 0xFF633F00;
-            onTertiaryContainer = 0xFFFFDDB3;
+            surface = resolveColor(context, android.R.color.system_surface_dark, 0xFF111318);
+            surfaceContainerLow = resolveColor(
+                    context, android.R.color.system_surface_container_low_dark, 0xFF191C20);
+            surfaceContainer = resolveColor(
+                    context, android.R.color.system_surface_container_dark, 0xFF1D2024);
+            surfaceContainerHigh = resolveColor(
+                    context, android.R.color.system_surface_container_high_dark, 0xFF282A2F);
+            surfaceContainerHighest = resolveColor(
+                    context, android.R.color.system_surface_container_highest_dark, 0xFF33353A);
+            onSurface = resolveColor(context, android.R.color.system_on_surface_dark, 0xFFE2E2E9);
+            onSurfaceVariant = resolveColor(
+                    context, android.R.color.system_on_surface_variant_dark, 0xFFC3C6CF);
+            outline = resolveColor(context, android.R.color.system_outline_dark, 0xFF8D9199);
+            outlineVariant = resolveColor(
+                    context, android.R.color.system_outline_variant_dark, 0xFF43474E);
+            primary = resolveColor(context, android.R.color.system_primary_dark, 0xFFAAC7FF);
+            onPrimary = resolveColor(context, android.R.color.system_on_primary_dark, 0xFF003063);
+            primaryContainer = resolveColor(
+                    context, android.R.color.system_primary_container_dark, 0xFF0D468D);
+            onPrimaryContainer = resolveColor(
+                    context, android.R.color.system_on_primary_container_dark, 0xFFD6E3FF);
+            secondaryContainer = resolveColor(
+                    context, android.R.color.system_secondary_container_dark, 0xFF3B4858);
+            onSecondaryContainer = resolveColor(
+                    context, android.R.color.system_on_secondary_container_dark, 0xFFD8E3F8);
+            tertiary = resolveColor(context, android.R.color.system_tertiary_dark, 0xFFFFB951);
+            tertiaryContainer = resolveColor(
+                    context, android.R.color.system_tertiary_container_dark, 0xFF633F00);
+            onTertiaryContainer = resolveColor(
+                    context, android.R.color.system_on_tertiary_container_dark, 0xFFFFDDB3);
         } else {
-            surface = 0xFFF7F9FC;
-            surfaceContainerLow = 0xFFF1F4F9;
-            surfaceContainer = 0xFFEBEFF5;
-            surfaceContainerHigh = 0xFFE3E8F0;
-            surfaceContainerHighest = 0xFFDCE2EC;
-            onSurface = 0xFF191C20;
-            onSurfaceVariant = 0xFF43474E;
-            outline = 0xFF73777F;
-            outlineVariant = 0xFFC3C6CF;
-            primary = 0xFF2B5EA7;
-            onPrimary = 0xFFFFFFFF;
-            primaryContainer = 0xFFD6E3FF;
-            onPrimaryContainer = 0xFF001B3E;
-            secondaryContainer = 0xFFD8E3F8;
-            onSecondaryContainer = 0xFF111C2B;
-            tertiary = 0xFF825500;
-            tertiaryContainer = 0xFFFFDDB3;
-            onTertiaryContainer = 0xFF291800;
+            surface = resolveColor(context, android.R.color.system_surface_light, 0xFFF7F9FC);
+            surfaceContainerLow = resolveColor(
+                    context, android.R.color.system_surface_container_low_light, 0xFFF1F4F9);
+            surfaceContainer = resolveColor(
+                    context, android.R.color.system_surface_container_light, 0xFFEBEFF5);
+            surfaceContainerHigh = resolveColor(
+                    context, android.R.color.system_surface_container_high_light, 0xFFE3E8F0);
+            surfaceContainerHighest = resolveColor(
+                    context, android.R.color.system_surface_container_highest_light, 0xFFDCE2EC);
+            onSurface = resolveColor(context, android.R.color.system_on_surface_light, 0xFF191C20);
+            onSurfaceVariant = resolveColor(
+                    context, android.R.color.system_on_surface_variant_light, 0xFF43474E);
+            outline = resolveColor(context, android.R.color.system_outline_light, 0xFF73777F);
+            outlineVariant = resolveColor(
+                    context, android.R.color.system_outline_variant_light, 0xFFC3C6CF);
+            primary = resolveColor(context, android.R.color.system_primary_light, 0xFF2B5EA7);
+            onPrimary = resolveColor(context, android.R.color.system_on_primary_light, 0xFFFFFFFF);
+            primaryContainer = resolveColor(
+                    context, android.R.color.system_primary_container_light, 0xFFD6E3FF);
+            onPrimaryContainer = resolveColor(
+                    context, android.R.color.system_on_primary_container_light, 0xFF001B3E);
+            secondaryContainer = resolveColor(
+                    context, android.R.color.system_secondary_container_light, 0xFFD8E3F8);
+            onSecondaryContainer = resolveColor(
+                    context, android.R.color.system_on_secondary_container_light, 0xFF111C2B);
+            tertiary = resolveColor(context, android.R.color.system_tertiary_light, 0xFF825500);
+            tertiaryContainer = resolveColor(
+                    context, android.R.color.system_tertiary_container_light, 0xFFFFDDB3);
+            onTertiaryContainer = resolveColor(
+                    context, android.R.color.system_on_tertiary_container_light, 0xFF291800);
+        }
+    }
+
+    private static int resolveColor(Context context, int resId, int fallback) {
+        try {
+            return context.getColor(resId);
+        } catch (Resources.NotFoundException e) {
+            return fallback;
         }
     }
 
     public static MaterialYouTheme from(Context context) {
         int nightMask = context.getResources().getConfiguration().uiMode
                 & Configuration.UI_MODE_NIGHT_MASK;
-        return new MaterialYouTheme(nightMask == Configuration.UI_MODE_NIGHT_YES);
+        return new MaterialYouTheme(context, nightMask == Configuration.UI_MODE_NIGHT_YES);
+    }
+
+    public boolean samePalette(MaterialYouTheme other) {
+        return other != null
+                && isDark == other.isDark
+                && surface == other.surface
+                && primary == other.primary
+                && primaryContainer == other.primaryContainer
+                && secondaryContainer == other.secondaryContainer
+                && tertiary == other.tertiary
+                && tertiaryContainer == other.tertiaryContainer;
+    }
+
+    public String debugSummary() {
+        return String.format(
+                "dark=%b primary=#%06X surface=#%06X tertiary=#%06X",
+                isDark,
+                primary & 0xFFFFFF,
+                surface & 0xFFFFFF,
+                tertiary & 0xFFFFFF);
     }
 
     public static int withAlpha(int color, int alpha) {
