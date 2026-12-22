@@ -11,6 +11,7 @@ public final class Prefs {
     public static final String KEY_RIGHT_ENABLED = "right_edge_enabled";
     public static final String KEY_EDGE_HINT = "edge_hint_enabled";
     public static final String KEY_BOTTOM_OFFSET_DP = "bottom_offset_dp";
+    public static final String KEY_TRIGGER_HEIGHT_DP = "trigger_height_dp";
     public static final String KEY_SPEED_MULTIPLIER = "speed_multiplier";
     public static final String KEY_HOLD_MODE = "hold_mode";
     public static final String KEY_HOLD_DELAY_MS = "hold_delay_ms";
@@ -23,6 +24,9 @@ public final class Prefs {
     public static final int HOLD_MODE_FIXED = 2;
 
     public static final int DEFAULT_BOTTOM_OFFSET_DP = 56;
+    public static final int DEFAULT_TRIGGER_HEIGHT_DP = 190;
+    public static final int MIN_TRIGGER_HEIGHT_DP = 80;
+    public static final int MAX_TRIGGER_HEIGHT_DP = 280;
     public static final float DEFAULT_SPEED_MULTIPLIER = 1.9f;
     public static final int DEFAULT_HOLD_DELAY_MS = 220;
     public static final int DEFAULT_FIXED_LONG_PRESS_MS = 650;
@@ -72,6 +76,19 @@ public final class Prefs {
 
     public void setBottomOffsetDp(int dp) {
         sp.edit().putInt(KEY_BOTTOM_OFFSET_DP, CursorMath.clampInt(dp, 20, 160)).apply();
+    }
+
+    public int getTriggerHeightDp() {
+        return CursorMath.clampInt(
+                sp.getInt(KEY_TRIGGER_HEIGHT_DP, DEFAULT_TRIGGER_HEIGHT_DP),
+                MIN_TRIGGER_HEIGHT_DP,
+                MAX_TRIGGER_HEIGHT_DP);
+    }
+
+    public void setTriggerHeightDp(int dp) {
+        sp.edit().putInt(
+                KEY_TRIGGER_HEIGHT_DP,
+                CursorMath.clampInt(dp, MIN_TRIGGER_HEIGHT_DP, MAX_TRIGGER_HEIGHT_DP)).apply();
     }
 
     public float getSpeedMultiplier() {

@@ -202,6 +202,7 @@ public final class M3Components {
         }
 
         M3SliderView slider = new M3SliderView(ctx, theme, min, max, initial);
+        slider.setContentDescription(title);
         slider.setOnValueChangeListener((v, fromUser) -> {
             valPill.setText(formatter.format(v));
             if (fromUser) {

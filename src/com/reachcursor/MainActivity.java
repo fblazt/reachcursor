@@ -380,6 +380,17 @@ public final class MainActivity extends Activity {
                 }));
         addStackSpacer(g1);
         g1.addView(M3Components.createSliderRow(
+                this, theme, density, MaterialYouTheme.POS_MIDDLE,
+                "Trigger zone height",
+                "Edge swipe strip height (best \u2264 200 dp with gesture nav)",
+                Prefs.MIN_TRIGGER_HEIGHT_DP, Prefs.MAX_TRIGGER_HEIGHT_DP, prefs.getTriggerHeightDp(),
+                v -> v + " dp",
+                v -> {
+                    prefs.setTriggerHeightDp(v);
+                    refreshEdgeGuides();
+                }));
+        addStackSpacer(g1);
+        g1.addView(M3Components.createSliderRow(
                 this, theme, density, MaterialYouTheme.POS_BOTTOM,
                 "Bottom edge offset", 20, 160, prefs.getBottomOffsetDp(),
                 v -> v + " dp",

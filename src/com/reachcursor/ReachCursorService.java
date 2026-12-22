@@ -25,7 +25,6 @@ public final class ReachCursorService extends AccessibilityService {
 
     private static final String TAG = "ReachCursor";
     private static final float TRIGGER_WIDTH_DP = 22f;
-    private static final float TRIGGER_HEIGHT_DP = 190f;
     private static final float TRACKER_SIZE_DP = 76f;
     private static final float DEADZONE_DP = 6f;
     private static final float TOP_DWELL_THRESHOLD_DP = 3f;
@@ -255,7 +254,7 @@ public final class ReachCursorService extends AccessibilityService {
 
         int triggerW = dp(TRIGGER_WIDTH_DP);
         int[] bounds = CursorMath.computeTriggerBounds(
-                screenH, dp(TRIGGER_HEIGHT_DP), dp(prefs.getBottomOffsetDp()));
+                screenH, dp(prefs.getTriggerHeightDp()), dp(prefs.getBottomOffsetDp()));
 
         leftTrigger = new TriggerView(this, true, triggerListener);
         leftTriggerParams = OverlayParams.forTrigger(0, bounds[0], triggerW, bounds[1]);
@@ -363,7 +362,7 @@ public final class ReachCursorService extends AccessibilityService {
         }
         int triggerW = dp(TRIGGER_WIDTH_DP);
         int[] bounds = CursorMath.computeTriggerBounds(
-                screenH, dp(TRIGGER_HEIGHT_DP), dp(prefs.getBottomOffsetDp()));
+                screenH, dp(prefs.getTriggerHeightDp()), dp(prefs.getBottomOffsetDp()));
 
         leftTriggerParams.x = 0;
         leftTriggerParams.y = bounds[0];

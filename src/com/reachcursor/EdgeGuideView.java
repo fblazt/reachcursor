@@ -21,6 +21,7 @@ public final class EdgeGuideView extends View {
     private boolean leftEnabled = true;
     private boolean rightEnabled = true;
     private int bottomOffsetDp = Prefs.DEFAULT_BOTTOM_OFFSET_DP;
+    private int triggerHeightDp = Prefs.DEFAULT_TRIGGER_HEIGHT_DP;
     private boolean emphasized = false;
 
     public EdgeGuideView(Context context, MaterialYouTheme theme) {
@@ -41,6 +42,7 @@ public final class EdgeGuideView extends View {
         this.leftEnabled = prefs.isLeftEdgeEnabled();
         this.rightEnabled = prefs.isRightEdgeEnabled();
         this.bottomOffsetDp = prefs.getBottomOffsetDp();
+        this.triggerHeightDp = prefs.getTriggerHeightDp();
         this.emphasized = emphasized;
         applyTheme(theme);
     }
@@ -51,11 +53,11 @@ public final class EdgeGuideView extends View {
         if (!visibleGuides || getHeight() <= 0 || getWidth() <= 0) {
             return;
         }
-        int triggerH = Math.round(190f * density);
+        int triggerH = Math.round(triggerHeightDp * density);
         int bottomOffsetPx = Math.round(bottomOffsetDp * density);
         int[] bounds = CursorMath.computeTriggerBounds(getHeight(), triggerH, bottomOffsetPx);
 
-        float marginV = Math.min(20f * density, bounds[1] * 0.2f);
+        float marginV = Math.min(4f * density, bounds[1] * 0.1f);
         float top = bounds[0] + marginV;
         float bottom = bounds[0] + bounds[1] - marginV;
         float pillW = (emphasized ? 5f : 4f) * density;

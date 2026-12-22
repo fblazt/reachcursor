@@ -94,6 +94,14 @@ public final class CursorMathTest {
         int[] landscapeOffsetClamp = CursorMath.computeTriggerBounds(700, 570, 300);
         assertIntEquals(0, landscapeOffsetClamp[0], "landscape offset clamped topY");
         assertIntEquals(570, landscapeOffsetClamp[1], "landscape offset clamped height");
+
+        int[] compactHeight = CursorMath.computeTriggerBounds(2400, 240, 168);
+        assertIntEquals(1992, compactHeight[0], "compact 80dp trigger topY");
+        assertIntEquals(240, compactHeight[1], "compact 80dp trigger height");
+
+        int[] tallHeight = CursorMath.computeTriggerBounds(2400, 840, 168);
+        assertIntEquals(1392, tallHeight[0], "tall 280dp trigger topY");
+        assertIntEquals(840, tallHeight[1], "tall 280dp trigger height");
     }
 
     private static void testDeadzone() {
