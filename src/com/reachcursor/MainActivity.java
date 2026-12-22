@@ -3,6 +3,7 @@ package com.reachcursor;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.os.Bundle;
@@ -16,6 +17,7 @@ import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -42,9 +44,11 @@ public final class MainActivity extends Activity {
 
     private View homeTabView;
     private View settingsTabView;
-    private TextView navHomePill;
+    private FrameLayout navHomePill;
+    private ImageView navHomeIcon;
     private TextView navHomeLabel;
-    private TextView navSettingsPill;
+    private FrameLayout navSettingsPill;
+    private ImageView navSettingsIcon;
     private TextView navSettingsLabel;
 
     private TextView mockWifiStatus;
@@ -437,12 +441,12 @@ public final class MainActivity extends Activity {
         LinearLayout homeItem = makeNavItem("Home", true);
         homeItem.setContentDescription("nav_home");
         homeItem.setOnClickListener(v -> selectTab(TAB_HOME));
-        bar.addView(homeItem, new LinearLayout.LayoutParams(0, dp(68), 1f));
+        bar.addView(homeItem, new LinearLayout.LayoutParams(0, dp(80), 1f));
 
         LinearLayout settingsItem = makeNavItem("Settings", false);
         settingsItem.setContentDescription("nav_settings");
         settingsItem.setOnClickListener(v -> selectTab(TAB_SETTINGS));
-        bar.addView(settingsItem, new LinearLayout.LayoutParams(0, dp(68), 1f));
+        bar.addView(settingsItem, new LinearLayout.LayoutParams(0, dp(80), 1f));
 
         return bar;
     }
@@ -451,24 +455,35 @@ public final class MainActivity extends Activity {
         LinearLayout item = new LinearLayout(this);
         item.setOrientation(LinearLayout.VERTICAL);
         item.setGravity(Gravity.CENTER);
+        item.setPadding(0, dp(12), 0, dp(14));
         item.setClickable(true);
 
-        TextView pill = new TextView(this);
-        pill.setGravity(Gravity.CENTER);
-        pill.setTextSize(13f);
-        pill.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
-        pill.setText(isHome ? "\u25CE" : "\u2699");
-        item.addView(pill, new LinearLayout.LayoutParams(dp(56), dp(30)));
+        FrameLayout pill = new FrameLayout(this);
+        LinearLayout.LayoutParams pillLp = new LinearLayout.LayoutParams(dp(64), dp(32));
+        pillLp.gravity = Gravity.CENTER_HORIZONTAL;
+
+        ImageView icon = new ImageView(this);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        pill.addView(icon, new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+        item.addView(pill, pillLp);
 
         TextView txt = M3Components.makeText(this, label, 12f, true, theme.onSurface);
-        txt.setPadding(0, dp(4), 0, 0);
-        item.addView(txt);
+        txt.setGravity(Gravity.CENTER);
+        txt.setIncludeFontPadding(false);
+        LinearLayout.LayoutParams txtLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        txtLp.gravity = Gravity.CENTER_HORIZONTAL;
+        txtLp.topMargin = dp(4);
+        item.addView(txt, txtLp);
 
         if (isHome) {
             navHomePill = pill;
+            navHomeIcon = icon;
             navHomeLabel = txt;
         } else {
             navSettingsPill = pill;
+            navSettingsIcon = icon;
             navSettingsLabel = txt;
         }
         return item;
@@ -482,13 +497,21 @@ public final class MainActivity extends Activity {
 
         navHomePill.setBackground(home
                 ? MaterialYouTheme.roundedRect(theme.secondaryContainer, 999f * density) : null);
-        navHomePill.setTextColor(home ? theme.onSecondaryContainer : theme.onSurfaceVariant);
+        navHomeIcon.setImageResource(home
+                ? R.drawable.ic_nav_home_filled : R.drawable.ic_nav_home_outlined);
+        navHomeIcon.setImageTintList(ColorStateList.valueOf(
+                home ? theme.onSecondaryContainer : theme.onSurfaceVariant));
         navHomeLabel.setTextColor(home ? theme.onSurface : theme.onSurfaceVariant);
+        navHomeLabel.setTypeface(Typeface.SANS_SERIF, home ? Typeface.BOLD : Typeface.NORMAL);
 
         navSettingsPill.setBackground(!home
                 ? MaterialYouTheme.roundedRect(theme.secondaryContainer, 999f * density) : null);
-        navSettingsPill.setTextColor(!home ? theme.onSecondaryContainer : theme.onSurfaceVariant);
+        navSettingsIcon.setImageResource(!home
+                ? R.drawable.ic_nav_settings_filled : R.drawable.ic_nav_settings_outlined);
+        navSettingsIcon.setImageTintList(ColorStateList.valueOf(
+                !home ? theme.onSecondaryContainer : theme.onSurfaceVariant));
         navSettingsLabel.setTextColor(!home ? theme.onSurface : theme.onSurfaceVariant);
+        navSettingsLabel.setTypeface(Typeface.SANS_SERIF, !home ? Typeface.BOLD : Typeface.NORMAL);
 
         refreshEdgeGuides();
     }
