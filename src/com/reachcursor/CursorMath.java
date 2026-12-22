@@ -63,14 +63,19 @@ public final class CursorMath {
     }
 
     /**
-     * Initial cursor placement when summoned from left (32% X) or right (68% X) edge,
-     * offset upward by 36% of screen height from thumbY.
+     * Initial cursor placement when summoned from an edge:
+     * aligns horizontally near the triggering edge (at thumbX, capped within 8% of screenW)
+     * and offsets upward by 36% of screen height from thumbY so both the near top corner
+     * and the far side are directly reachable in one motion without backtracking.
      */
     public static float[] computeInitialCursor(
-            boolean fromLeftEdge, float thumbY, int screenW, int screenH) {
+            boolean fromLeftEdge, float thumbX, float thumbY, int screenW, int screenH) {
         float maxX = Math.max(0, screenW - 1);
         float maxY = Math.max(0, screenH - 1);
-        float x = clamp((fromLeftEdge ? 0.32f : 0.68f) * screenW, 0f, maxX);
+        float edgeCap = 0.08f * screenW;
+        float x = fromLeftEdge
+                ? clamp(Math.min(thumbX, edgeCap), 0f, maxX)
+                : clamp(Math.max(thumbX, maxX - edgeCap), 0f, maxX);
         float y = clamp(thumbY - 0.36f * screenH, 0f, maxY);
         return new float[] {x, y};
     }

@@ -385,7 +385,8 @@ public final class ReachCursorService extends AccessibilityService {
         cancelAutoHideTimer();
         stopTopDwell();
 
-        float[] initialCursor = CursorMath.computeInitialCursor(fromLeftEdge, thumbRawY, screenW, screenH);
+        float[] initialCursor = CursorMath.computeInitialCursor(
+                fromLeftEdge, thumbRawX, thumbRawY, screenW, screenH);
         cursorX = initialCursor[0];
         cursorY = initialCursor[1];
 

@@ -46,15 +46,27 @@ public final class CursorMathTest {
     }
 
     private static void testInitialCursor() {
-        float[] left = CursorMath.computeInitialCursor(true, 1800f, 1000, 2000);
-        assertFloatEquals(320f, left[0], "left edge 32% X");
+        float[] left = CursorMath.computeInitialCursor(true, 40f, 1800f, 1000, 2000);
+        assertFloatEquals(40f, left[0], "left edge aligned to thumbX");
         assertFloatEquals(1080f, left[1], "left edge offset -36% H");
+        float[] leftToCorner1x = CursorMath.computeScaledCursor(left[0], left[1], -40f, 0f, 1.0f, 1000, 2000);
+        assertFloatEquals(0f, leftToCorner1x[0], "left edge reaches x=0 at 1.0x");
+        float[] leftToCorner19x = CursorMath.computeScaledCursor(left[0], left[1], -40f, 0f, 1.9f, 1000, 2000);
+        assertFloatEquals(0f, leftToCorner19x[0], "left edge reaches x=0 at 1.9x");
 
-        float[] right = CursorMath.computeInitialCursor(false, 1800f, 1000, 2000);
-        assertFloatEquals(680f, right[0], "right edge 68% X");
+        float[] leftFastFlick = CursorMath.computeInitialCursor(true, 180f, 1800f, 1000, 2000);
+        assertFloatEquals(80f, leftFastFlick[0], "left fast flick capped at 8% W");
+
+        float[] right = CursorMath.computeInitialCursor(false, 960f, 1800f, 1000, 2000);
+        assertFloatEquals(960f, right[0], "right edge aligned to thumbX");
         assertFloatEquals(1080f, right[1], "right edge offset -36% H");
+        float[] rightToCorner1x = CursorMath.computeScaledCursor(right[0], right[1], 39f, 0f, 1.0f, 1000, 2000);
+        assertFloatEquals(999f, rightToCorner1x[0], "right edge reaches maxX at 1.0x");
 
-        float[] clampedTop = CursorMath.computeInitialCursor(true, 200f, 1000, 2000);
+        float[] rightFastFlick = CursorMath.computeInitialCursor(false, 800f, 1800f, 1000, 2000);
+        assertFloatEquals(919f, rightFastFlick[0], "right fast flick capped at maxX - 8% W");
+
+        float[] clampedTop = CursorMath.computeInitialCursor(true, 40f, 200f, 1000, 2000);
         assertFloatEquals(0f, clampedTop[1], "initial cursor top clamp");
     }
 
