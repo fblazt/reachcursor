@@ -18,6 +18,7 @@ public final class Prefs {
     public static final String KEY_FIXED_LONG_PRESS_MS = "fixed_long_press_ms";
     public static final String KEY_AUTO_HIDE_MS = "auto_hide_ms";
     public static final String KEY_TOP_EDGE_DWELL = "top_edge_dwell_enabled";
+    public static final String KEY_TOP_DWELL_DURATION_MS = "top_dwell_duration_ms";
 
     public static final int HOLD_MODE_AUTO = 0;
     public static final int HOLD_MODE_REALTIME = 1;
@@ -31,6 +32,9 @@ public final class Prefs {
     public static final int DEFAULT_HOLD_DELAY_MS = 220;
     public static final int DEFAULT_FIXED_LONG_PRESS_MS = 650;
     public static final int DEFAULT_AUTO_HIDE_MS = 3500;
+    public static final int DEFAULT_TOP_DWELL_DURATION_MS = 450;
+    public static final int MIN_TOP_DWELL_DURATION_MS = 150;
+    public static final int MAX_TOP_DWELL_DURATION_MS = 1500;
 
     private final SharedPreferences sp;
 
@@ -138,5 +142,18 @@ public final class Prefs {
 
     public void setTopEdgeDwellEnabled(boolean enabled) {
         sp.edit().putBoolean(KEY_TOP_EDGE_DWELL, enabled).apply();
+    }
+
+    public int getTopDwellDurationMs() {
+        return CursorMath.clampInt(
+                sp.getInt(KEY_TOP_DWELL_DURATION_MS, DEFAULT_TOP_DWELL_DURATION_MS),
+                MIN_TOP_DWELL_DURATION_MS,
+                MAX_TOP_DWELL_DURATION_MS);
+    }
+
+    public void setTopDwellDurationMs(int ms) {
+        sp.edit().putInt(
+                KEY_TOP_DWELL_DURATION_MS,
+                CursorMath.clampInt(ms, MIN_TOP_DWELL_DURATION_MS, MAX_TOP_DWELL_DURATION_MS)).apply();
     }
 }

@@ -410,12 +410,22 @@ public final class MainActivity extends Activity {
                 v -> prefs.setSpeedMultiplier(v / 10f)));
         addStackSpacer(g2);
         g2.addView(M3Components.createSliderRow(
-                this, theme, density, MaterialYouTheme.POS_BOTTOM,
+                this, theme, density, MaterialYouTheme.POS_MIDDLE,
                 "Auto-hide after lift",
                 "Counts down only after your finger lifts off",
                 10, 80, Math.round(prefs.getAutoHideMs() / 100f),
                 v -> String.format("%.1f s", v / 10f),
                 v -> prefs.setAutoHideMs(v * 100)));
+        addStackSpacer(g2);
+        g2.addView(M3Components.createSliderRow(
+                this, theme, density, MaterialYouTheme.POS_BOTTOM,
+                "Top-edge dwell delay",
+                "Hold cursor at top edge for Notifications or Quick Settings",
+                Prefs.MIN_TOP_DWELL_DURATION_MS / 50,
+                Prefs.MAX_TOP_DWELL_DURATION_MS / 50,
+                Math.round(prefs.getTopDwellDurationMs() / 50f),
+                v -> (v * 50) + " ms",
+                v -> prefs.setTopDwellDurationMs(v * 50)));
         col.addView(g2);
 
         // Group 3: Hold & drag

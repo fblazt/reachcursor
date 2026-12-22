@@ -29,7 +29,6 @@ public final class ReachCursorService extends AccessibilityService {
     private static final float DEADZONE_DP = 6f;
     private static final float TOP_DWELL_THRESHOLD_DP = 3f;
     private static final float TOP_DWELL_REARM_DP = 16f;
-    private static final long TOP_DWELL_DURATION_MS = 450L;
     private static final long TOP_DWELL_COOLDOWN_MS = 1500L;
 
     public static volatile boolean sRunning = false;
@@ -86,16 +85,20 @@ public final class ReachCursorService extends AccessibilityService {
                 return;
             }
             long elapsed = SystemClock.uptimeMillis() - dwellStartMs;
-            float progress = Math.min(1f, elapsed / (float) TOP_DWELL_DURATION_MS);
+            long dwellDurationMs = prefs.getTopDwellDurationMs();
+            float progress = Math.min(1f, elapsed / (float) dwellDurationMs);
             if (cursorOverlay != null) {
                 cursorOverlay.setDwellProgress(progress);
             }
-            if (elapsed >= TOP_DWELL_DURATION_MS) {
+            if (elapsed >= dwellDurationMs) {
                 int zone = CursorMath.resolveTopEdgeZone(cursorX, screenW);
                 int action = (zone == CursorMath.TOP_EDGE_NOTIFICATIONS)
                         ? GLOBAL_ACTION_NOTIFICATIONS
                         : GLOBAL_ACTION_QUICK_SETTINGS;
-                Log.i(TAG, "TopEdgeDwell triggered zone=" + (zone == 0 ? "NOTIFICATIONS" : "QUICK_SETTINGS"));
+                Log.i(TAG, "TopEdgeDwell triggered zone="
+                        + (zone == 0 ? "NOTIFICATIONS" : "QUICK_SETTINGS")
+                        + " dwellMs=" + dwellDurationMs
+                        + " elapsedMs=" + elapsed);
                 performGlobalAction(action);
                 playHaptic(VibrationEffect.EFFECT_TICK);
                 dwellArmed = false;
