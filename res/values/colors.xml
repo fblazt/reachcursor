@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg_dark">#0F141B</color>
-    <color name="card_dark">#18212C</color>
-    <color name="accent_teal">#00BFA5</color>
-    <color name="accent_amber">#FFB300</color>
-    <color name="text_primary">#EEF3F8</color>
-    <color name="text_secondary">#9BA9B9</color>
+    <color name="m3_surface_light">#F7F9FC</color>
+    <color name="m3_surface_dark">#111318</color>
+    <color name="m3_primary_light">#2B5EA7</color>
+    <color name="m3_primary_dark">#AAC7FF</color>
 </resources>
