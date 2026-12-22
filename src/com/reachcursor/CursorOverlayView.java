@@ -2,6 +2,7 @@ package com.reachcursor;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
@@ -10,9 +11,9 @@ import android.os.SystemClock;
 import android.view.View;
 
 /**
- * Full-screen non-touchable overlay rendering the whisper-soft translucent
- * Material You touch-dot pointer, tap ripple, warm amber HOLD/RELEASE state,
- * and top-edge dwell progress arc.
+ * Full-screen non-touchable overlay rendering both the Material You tracker pad
+ * and the whisper-soft translucent touch-dot pointer, tap ripple, HOLD/RELEASE badge,
+ * and top-edge dwell progress arc in a single zero-IPC Canvas pass.
  */
 public final class CursorOverlayView extends View {
 
@@ -20,10 +21,19 @@ public final class CursorOverlayView extends View {
     public static final int BADGE_HOLD = 1;
     public static final int BADGE_RELEASE = 2;
 
+    public static final int TRACKER_NORMAL = 0;
+    public static final int TRACKER_HOLD_REALTIME = 1;
+    public static final int TRACKER_HOLD_FALLBACK = 2;
+
     private static final long TAP_FLASH_DURATION_MS = 220L;
 
     private final float density;
     private MaterialYouTheme theme;
+
+    private final Paint trackerFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint trackerStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint trackerInnerRingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint trackerCenterDotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private final Paint orbFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint orbRingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -42,6 +52,10 @@ public final class CursorOverlayView extends View {
     private boolean cursorVisible = false;
     private float cursorX;
     private float cursorY;
+    private float trackerCenterX;
+    private float trackerCenterY;
+    private float trackerSizePx;
+    private int trackerVisualMode = TRACKER_NORMAL;
     private int badgeMode = BADGE_NONE;
     private long tapFlashStartMs = -1L;
     private float dwellProgress = 0f;
@@ -49,6 +63,16 @@ public final class CursorOverlayView extends View {
     public CursorOverlayView(Context context) {
         super(context);
         this.density = context.getResources().getDisplayMetrics().density;
+        this.trackerSizePx = 76f * density;
+
+        trackerFillPaint.setStyle(Paint.Style.FILL);
+        trackerStrokePaint.setStyle(Paint.Style.STROKE);
+        trackerStrokePaint.setStrokeWidth(2.5f * density);
+        trackerInnerRingPaint.setStyle(Paint.Style.STROKE);
+        trackerInnerRingPaint.setStrokeWidth(1.5f * density);
+        trackerInnerRingPaint.setPathEffect(
+                new DashPathEffect(new float[] {4f * density, 4f * density}, 0f));
+        trackerCenterDotPaint.setStyle(Paint.Style.FILL);
 
         orbFillPaint.setStyle(Paint.Style.FILL);
         orbRingPaint.setStyle(Paint.Style.STROKE);
@@ -87,7 +111,25 @@ public final class CursorOverlayView extends View {
         dwellArcPaint.setColor(theme.primary);
         holdHaloFillPaint.setColor(MaterialYouTheme.withAlpha(theme.tertiary, 26));
         holdHaloStrokePaint.setColor(MaterialYouTheme.withAlpha(theme.tertiary, 115));
+        updateTrackerPaints();
         invalidate();
+    }
+
+    private void updateTrackerPaints() {
+        if (theme == null) {
+            return;
+        }
+        if (trackerVisualMode == TRACKER_NORMAL) {
+            trackerFillPaint.setColor(MaterialYouTheme.withAlpha(theme.surfaceContainerHigh, 232));
+            trackerStrokePaint.setColor(theme.primary);
+            trackerInnerRingPaint.setColor(MaterialYouTheme.withAlpha(theme.primary, 92));
+            trackerCenterDotPaint.setColor(MaterialYouTheme.withAlpha(theme.primary, 180));
+        } else {
+            trackerFillPaint.setColor(MaterialYouTheme.withAlpha(theme.tertiaryContainer, 236));
+            trackerStrokePaint.setColor(theme.tertiary);
+            trackerInnerRingPaint.setColor(MaterialYouTheme.withAlpha(theme.tertiary, 145));
+            trackerCenterDotPaint.setColor(theme.tertiary);
+        }
     }
 
     public void setCursorVisible(boolean visible) {
@@ -95,6 +137,8 @@ public final class CursorOverlayView extends View {
             this.cursorVisible = visible;
             if (!visible) {
                 badgeMode = BADGE_NONE;
+                trackerVisualMode = TRACKER_NORMAL;
+                updateTrackerPaints();
                 dwellProgress = 0f;
                 tapFlashStartMs = -1L;
             }
@@ -106,6 +150,31 @@ public final class CursorOverlayView extends View {
         this.cursorX = x;
         this.cursorY = y;
         if (cursorVisible) {
+            invalidate();
+        }
+    }
+
+    public void setTrackerGeometry(float centerX, float centerY, float sizePx) {
+        this.trackerCenterX = centerX;
+        this.trackerCenterY = centerY;
+        this.trackerSizePx = sizePx;
+        if (cursorVisible) {
+            invalidate();
+        }
+    }
+
+    public void setTrackerPosition(float centerX, float centerY) {
+        this.trackerCenterX = centerX;
+        this.trackerCenterY = centerY;
+        if (cursorVisible) {
+            invalidate();
+        }
+    }
+
+    public void setTrackerVisualMode(int mode) {
+        if (this.trackerVisualMode != mode) {
+            this.trackerVisualMode = mode;
+            updateTrackerPaints();
             invalidate();
         }
     }
@@ -137,6 +206,17 @@ public final class CursorOverlayView extends View {
             return;
         }
 
+        // 0. Tracker pad (drawn beneath pointer so cursor stays clearly visible if overlapping)
+        float trackerRadius = trackerSizePx / 2f - 2f * density;
+        if (trackerRadius > 0f) {
+            canvas.drawCircle(trackerCenterX, trackerCenterY, trackerRadius, trackerFillPaint);
+            canvas.drawCircle(trackerCenterX, trackerCenterY, trackerRadius, trackerStrokePaint);
+            canvas.drawCircle(
+                    trackerCenterX, trackerCenterY, trackerRadius * 0.68f, trackerInnerRingPaint);
+            float dotR = (trackerVisualMode == TRACKER_NORMAL ? 6f : 8f) * density;
+            canvas.drawCircle(trackerCenterX, trackerCenterY, dotR, trackerCenterDotPaint);
+        }
+
         boolean isHolding = (badgeMode != BADGE_NONE);
         int accent = isHolding ? theme.tertiary : theme.primary;
 
@@ -162,7 +242,7 @@ public final class CursorOverlayView extends View {
             canvas.drawArc(dwellRect, -90f, 360f * dwellProgress, false, dwellArcPaint);
         }
 
-        // 3. Soft translucent amber outer halo & borderless tonal HOLD / RELEASE pill
+        // 3. Soft translucent outer halo & borderless tonal HOLD / RELEASE pill
         if (isHolding) {
             float haloR = 21f * density;
             canvas.drawCircle(cursorX, cursorY, haloR, holdHaloFillPaint);

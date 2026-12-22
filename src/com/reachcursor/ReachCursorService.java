@@ -59,6 +59,8 @@ public final class ReachCursorService extends AccessibilityService {
     private boolean waitingForFixedRelease = false;
     private float cursorX;
     private float cursorY;
+    private int trackerWinX;
+    private int trackerWinY;
 
     // Top-edge dwell state
     private boolean dwellArmed = true;
@@ -238,7 +240,7 @@ public final class ReachCursorService extends AccessibilityService {
             public void onSummonDrag(float dx, float dy, float rawX, float rawY) {
                 if (cursorActive) {
                     moveCursorBy(dx, dy);
-                    moveTrackerTo(rawX, rawY);
+                    moveTrackerVisualTo(rawX, rawY);
                 }
             }
 
@@ -246,6 +248,7 @@ public final class ReachCursorService extends AccessibilityService {
             public void onSummonEnd() {
                 fingerDown = false;
                 if (cursorActive) {
+                    syncTrackerWindowToVisual();
                     setTriggersTouchable(false);
                     scheduleAutoHideAfterLift();
                     Log.i(TAG, "SummonEnd tracker=("
@@ -281,18 +284,20 @@ public final class ReachCursorService extends AccessibilityService {
             @Override
             public void onInteractionCancelled() {
                 fingerDown = false;
+                syncTrackerWindowToVisual();
                 scheduleAutoHideAfterLift();
             }
 
             @Override
             public void onCursorMove(float dx, float dy, float rawX, float rawY) {
                 moveCursorBy(dx, dy);
-                moveTrackerTo(rawX, rawY);
+                moveTrackerVisualTo(rawX, rawY);
             }
 
             @Override
             public void onCursorMoveEnd() {
                 fingerDown = false;
+                syncTrackerWindowToVisual();
                 scheduleAutoHideAfterLift();
                 Log.i(TAG, "TrackerMoveEnd tracker=("
                         + (trackerParams.x + trackerParams.width / 2) + ","
@@ -343,9 +348,6 @@ public final class ReachCursorService extends AccessibilityService {
         activeTheme = next;
         if (cursorOverlay != null) {
             cursorOverlay.applyTheme(next);
-        }
-        if (trackerView != null) {
-            trackerView.applyTheme(next);
         }
         Log.i(TAG, "Overlay theme updated " + next.debugSummary());
     }
@@ -404,8 +406,10 @@ public final class ReachCursorService extends AccessibilityService {
         int trackerSize = dp(TRACKER_SIZE_DP);
         int[] trackerPos = CursorMath.computeTrackerWindowPos(
                 thumbRawX, thumbRawY, trackerSize, screenW, screenH);
-        trackerParams.x = trackerPos[0];
-        trackerParams.y = trackerPos[1];
+        trackerWinX = trackerPos[0];
+        trackerWinY = trackerPos[1];
+        trackerParams.x = trackerWinX;
+        trackerParams.y = trackerWinY;
         trackerParams.width = trackerSize;
         trackerParams.height = trackerSize;
         trackerParams.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
@@ -413,6 +417,9 @@ public final class ReachCursorService extends AccessibilityService {
         trackerView.setVisibility(View.VISIBLE);
         safeUpdateLayout(trackerView, trackerParams);
 
+        cursorOverlay.setTrackerGeometry(
+                trackerWinX + trackerSize / 2f, trackerWinY + trackerSize / 2f, trackerSize);
+        cursorOverlay.setTrackerVisualMode(CursorOverlayView.TRACKER_NORMAL);
         cursorOverlay.setCursorPosition(cursorX, cursorY);
         cursorOverlay.setBadgeMode(CursorOverlayView.BADGE_NONE);
         cursorOverlay.setCursorVisible(true);
@@ -423,15 +430,28 @@ public final class ReachCursorService extends AccessibilityService {
                 + " cursor=(" + Math.round(cursorX) + "," + Math.round(cursorY) + ")");
     }
 
-    private void moveTrackerTo(float rawX, float rawY) {
+    private void moveTrackerVisualTo(float rawX, float rawY) {
+        if (cursorOverlay == null || !cursorActive) {
+            return;
+        }
+        int trackerSize = (trackerParams != null && trackerParams.width > 0)
+                ? trackerParams.width : dp(TRACKER_SIZE_DP);
+        int[] pos = CursorMath.computeTrackerWindowPos(rawX, rawY, trackerSize, screenW, screenH);
+        if (pos[0] != trackerWinX || pos[1] != trackerWinY) {
+            trackerWinX = pos[0];
+            trackerWinY = pos[1];
+            cursorOverlay.setTrackerPosition(
+                    trackerWinX + trackerSize / 2f, trackerWinY + trackerSize / 2f);
+        }
+    }
+
+    private void syncTrackerWindowToVisual() {
         if (trackerView == null || trackerParams == null || !cursorActive) {
             return;
         }
-        int trackerSize = trackerParams.width > 0 ? trackerParams.width : dp(TRACKER_SIZE_DP);
-        int[] pos = CursorMath.computeTrackerWindowPos(rawX, rawY, trackerSize, screenW, screenH);
-        if (pos[0] != trackerParams.x || pos[1] != trackerParams.y) {
-            trackerParams.x = pos[0];
-            trackerParams.y = pos[1];
+        if (trackerWinX != trackerParams.x || trackerWinY != trackerParams.y) {
+            trackerParams.x = trackerWinX;
+            trackerParams.y = trackerWinY;
             safeUpdateLayout(trackerView, trackerParams);
         }
     }
@@ -481,7 +501,7 @@ public final class ReachCursorService extends AccessibilityService {
         }
 
         waitingForFixedRelease = false;
-        trackerView.setVisualMode(TrackerView.VISUAL_HOLD_REALTIME);
+        cursorOverlay.setTrackerVisualMode(CursorOverlayView.TRACKER_HOLD_REALTIME);
         cursorOverlay.setBadgeMode(CursorOverlayView.BADGE_HOLD);
 
         holdController.startRealTimeHold(
@@ -498,10 +518,8 @@ public final class ReachCursorService extends AccessibilityService {
 
                     @Override
                     public void onHoldEnded(boolean cancelled) {
-                        if (trackerView != null) {
-                            trackerView.setVisualMode(TrackerView.VISUAL_NORMAL);
-                        }
                         if (cursorOverlay != null) {
+                            cursorOverlay.setTrackerVisualMode(CursorOverlayView.TRACKER_NORMAL);
                             cursorOverlay.setBadgeMode(CursorOverlayView.BADGE_NONE);
                         }
                         scheduleAutoHideAfterLift();
@@ -511,7 +529,7 @@ public final class ReachCursorService extends AccessibilityService {
 
     private void enterFallbackFixedWait() {
         waitingForFixedRelease = true;
-        trackerView.setVisualMode(TrackerView.VISUAL_HOLD_FALLBACK);
+        cursorOverlay.setTrackerVisualMode(CursorOverlayView.TRACKER_HOLD_FALLBACK);
         cursorOverlay.setBadgeMode(CursorOverlayView.BADGE_RELEASE);
     }
 
@@ -526,15 +544,16 @@ public final class ReachCursorService extends AccessibilityService {
         cursorOverlay.setCursorPosition(cursorX, cursorY);
         holdController.updateHoldTarget(cursorX, cursorY);
         if (holdController.isDragUnlocked()) {
-            moveTrackerTo(rawX, rawY);
+            moveTrackerVisualTo(rawX, rawY);
         }
     }
 
     private void handleHoldReleased(boolean aborted) {
         fingerDown = false;
+        syncTrackerWindowToVisual();
         if (waitingForFixedRelease) {
             waitingForFixedRelease = false;
-            trackerView.setVisualMode(TrackerView.VISUAL_NORMAL);
+            cursorOverlay.setTrackerVisualMode(CursorOverlayView.TRACKER_NORMAL);
             cursorOverlay.setBadgeMode(CursorOverlayView.BADGE_NONE);
             if (!aborted && cursorActive) {
                 final boolean overlap = isCursorOverTracker();
@@ -562,7 +581,7 @@ public final class ReachCursorService extends AccessibilityService {
         if (holdController.isHoldActive()) {
             holdController.releaseRealTimeHold();
         } else {
-            trackerView.setVisualMode(TrackerView.VISUAL_NORMAL);
+            cursorOverlay.setTrackerVisualMode(CursorOverlayView.TRACKER_NORMAL);
             cursorOverlay.setBadgeMode(CursorOverlayView.BADGE_NONE);
             scheduleAutoHideAfterLift();
         }
