@@ -2,10 +2,9 @@ package com.reachcursor;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.graphics.Color;
+import android.content.SharedPreferences;
 import android.graphics.Insets;
-import android.graphics.drawable.GradientDrawable;
-import android.os.Build;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.provider.Settings;
@@ -15,116 +14,248 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
-import android.widget.Button;
+import android.view.WindowInsetsController;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
 import android.widget.ScrollView;
-import android.widget.SeekBar;
-import android.widget.Switch;
 import android.widget.TextView;
 
+/**
+ * Native Material You (Material 3 Expressive) ReachCursor home & settings UI.
+ * Implements the Home & Playground and Pointer & Gestures settings tabs,
+ * with live side edge guides scoped exclusively to ReachCursor itself.
+ */
 public final class MainActivity extends Activity {
 
     private static final String TAG = "ReachCursor";
+    private static final int TAB_HOME = 0;
+    private static final int TAB_SETTINGS = 1;
 
     private Prefs prefs;
+    private MaterialYouTheme theme;
     private float density;
-    private TextView statusBadge;
+
+    private int activeTab = TAB_HOME;
+    private FrameLayout contentHost;
+    private EdgeGuideView edgeGuideView;
+    private M3Components.StatusBannerHolder statusBanner;
+
+    private View homeTabView;
+    private View settingsTabView;
+    private TextView navHomePill;
+    private TextView navHomeLabel;
+    private TextView navSettingsPill;
+    private TextView navSettingsLabel;
+
     private TextView mockWifiStatus;
     private TextView mockNotifStatus;
-    private TextView eventLogText;
+    private TextView playgroundFeedback;
+    private View mockWifiTile;
 
     private int wifiTapCount = 0;
     private boolean wifiOn = true;
     private int notifTapCount = 0;
 
+    private final SharedPreferences.OnSharedPreferenceChangeListener prefListener =
+            (sp, key) -> refreshEdgeGuides();
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = new Prefs(this);
+        theme = MaterialYouTheme.from(this);
         density = getResources().getDisplayMetrics().density;
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(0xFF0F141B);
-        scroll.setFillViewport(true);
+        FrameLayout outerRoot = new FrameLayout(this);
+        outerRoot.setBackgroundColor(theme.surface);
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(16), dp(16), dp(16), dp(24));
-        scroll.addView(root, new ViewGroup.LayoutParams(
+        LinearLayout mainColumn = new LinearLayout(this);
+        mainColumn.setOrientation(LinearLayout.VERTICAL);
+
+        contentHost = new FrameLayout(this);
+        mainColumn.addView(contentHost, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        View bottomNav = buildBottomNavBar();
+        mainColumn.addView(bottomNav, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        root.setOnApplyWindowInsetsListener((v, insets) -> {
+        outerRoot.addView(mainColumn, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // Edge zone guide pills rendered ONLY inside ReachCursor itself
+        edgeGuideView = new EdgeGuideView(this, theme);
+        outerRoot.addView(edgeGuideView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        outerRoot.setOnApplyWindowInsetsListener((v, insets) -> {
             Insets sys = insets.getInsets(
                     WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-            v.setPadding(dp(16) + sys.left, dp(16) + sys.top, dp(16) + sys.right, dp(24) + sys.bottom);
+            contentHost.setPadding(sys.left, sys.top, sys.right, 0);
+            bottomNav.setPadding(sys.left, 0, sys.right, sys.bottom);
             return insets;
         });
 
-        // 1. Top Interactive Mock Targets (reachable via one-handed cursor!)
-        root.addView(buildMockTestCard());
+        homeTabView = buildHomeTab();
+        settingsTabView = buildSettingsTab();
+        contentHost.addView(homeTabView);
+        contentHost.addView(settingsTabView);
 
-        // 2. Accessibility Service Status Card
-        root.addView(buildStatusCard());
-
-        // 3. Settings Card
-        root.addView(buildSettingsCard());
-
-        setContentView(scroll);
+        setContentView(outerRoot);
+        applySystemBarAppearance();
+        selectTab(TAB_HOME);
         refreshServiceStatus();
+        refreshEdgeGuides();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        prefs.registerListener(prefListener);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         refreshServiceStatus();
+        refreshEdgeGuides();
     }
 
-    private View buildMockTestCard() {
-        LinearLayout card = makeCard();
+    @Override
+    protected void onStop() {
+        prefs.unregisterListener(prefListener);
+        super.onStop();
+    }
 
-        TextView header = makeSectionTitle("Top Target Test Deck (API " + Build.VERSION.SDK_INT + ")");
-        card.addView(header);
+    private void applySystemBarAppearance() {
+        WindowInsetsController controller = getWindow().getInsetsController();
+        if (controller != null) {
+            int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            controller.setSystemBarsAppearance(theme.isDark ? 0 : mask, mask);
+        }
+    }
 
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+    private View buildHomeTab() {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(16), dp(12), dp(16), dp(24));
+        scroll.addView(col, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // Large Material 3 Top App Bar (zero eyebrow/API badges)
+        TextView appTitle = M3Components.makeText(this, "ReachCursor", 28f, true, theme.onSurface);
+        TextView appSubtitle = M3Components.makeText(
+                this, "One-hand pointer & real-time hold", 13f, false, theme.onSurfaceVariant);
+        appSubtitle.setPadding(0, dp(2), 0, dp(14));
+        col.addView(appTitle);
+        col.addView(appSubtitle);
+
+        // Master Accessibility Status Banner
+        statusBanner = M3Components.createStatusBanner(this, theme, density,
+                () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        LinearLayout.LayoutParams bannerLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rowLp.topMargin = dp(10);
-        card.addView(row, rowLp);
+        bannerLp.bottomMargin = dp(14);
+        col.addView(statusBanner.root, bannerLp);
+
+        // Top-Target Playground Card
+        col.addView(buildPlaygroundCard());
+
+        // Hold Behavior Segmented Bar
+        col.addView(M3Components.createSectionHeader(this, theme, density, "Hold behavior"));
+        col.addView(M3Components.createSegmentedMode(this, theme, density, prefs.getHoldMode(),
+                prefs::setHoldMode));
+
+        // Quick Toggles Expressive Stack
+        col.addView(M3Components.createSectionHeader(this, theme, density, "Quick toggles"));
+        LinearLayout stack = makeStack();
+        stack.addView(M3Components.createSwitchRow(
+                this, theme, density, MaterialYouTheme.POS_TOP,
+                "Top-edge shade dwell",
+                "Dwell at top edge for Notifications or Quick Settings",
+                prefs.isTopEdgeDwellEnabled(),
+                prefs::setTopEdgeDwellEnabled));
+        addStackSpacer(stack);
+        stack.addView(M3Components.createSwitchRow(
+                this, theme, density, MaterialYouTheme.POS_BOTTOM,
+                "Edge zone guides",
+                "Shown inside ReachCursor to preview edge zones",
+                prefs.isEdgeHintEnabled(),
+                enabled -> {
+                    prefs.setEdgeHintEnabled(enabled);
+                    refreshEdgeGuides();
+                }));
+        col.addView(stack);
+
+        return scroll;
+    }
+
+    private View buildPlaygroundCard() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14), dp(14), dp(14), dp(14));
+        card.setBackground(MaterialYouTheme.outlinedRoundedRect(
+                theme.surfaceContainerLow, theme.outlineVariant, dp(1), 28f * density));
+
+        TextView heading = M3Components.makeText(this, "Top-Target Playground", 13f, true, theme.primary);
+        heading.setPadding(dp(2), 0, dp(2), dp(10));
+        card.addView(heading);
+
+        LinearLayout tileRow = new LinearLayout(this);
+        tileRow.setOrientation(LinearLayout.HORIZONTAL);
+        card.addView(tileRow, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // Mock Wi-Fi Tile
-        LinearLayout wifiTile = makeInteractiveTile(0xFF1E3A5F);
-        wifiTile.setContentDescription("mock_wifi_tile");
-        TextView wifiTitle = makeLabel("Mock Wi-Fi Tile", 15, true, 0xFFEEF3F8);
-        mockWifiStatus = makeLabel("ON · Tap or Hold", 12, false, 0xFF80CBC4);
-        wifiTile.addView(wifiTitle);
-        wifiTile.addView(mockWifiStatus);
-        attachMockTouchHandler(wifiTile, true);
+        LinearLayout wifi = new LinearLayout(this);
+        wifi.setOrientation(LinearLayout.VERTICAL);
+        wifi.setGravity(Gravity.CENTER_VERTICAL);
+        wifi.setPadding(dp(14), dp(12), dp(14), dp(12));
+        wifi.setBackground(MaterialYouTheme.roundedRect(theme.primaryContainer, 24f * density));
+        wifi.setContentDescription("mock_wifi_tile");
+        wifi.setClickable(true);
+        wifi.addView(M3Components.makeText(this, "Mock Wi-Fi", 14f, true, theme.onPrimaryContainer));
+        mockWifiStatus = M3Components.makeText(this, "On · Tap or hold", 12f, false,
+                MaterialYouTheme.withAlpha(theme.onPrimaryContainer, 200));
+        mockWifiStatus.setPadding(0, dp(2), 0, 0);
+        wifi.addView(mockWifiStatus);
+        attachMockTouchHandler(wifi, true);
+        mockWifiTile = wifi;
 
-        LinearLayout.LayoutParams tileLp1 = new LinearLayout.LayoutParams(0, dp(88), 1f);
-        tileLp1.rightMargin = dp(8);
-        row.addView(wifiTile, tileLp1);
+        LinearLayout.LayoutParams wLp = new LinearLayout.LayoutParams(0, dp(74), 1f);
+        wLp.rightMargin = dp(6);
+        tileRow.addView(wifi, wLp);
 
-        // Mock Notification Row
-        LinearLayout notifTile = makeInteractiveTile(0xFF28243D);
-        notifTile.setContentDescription("mock_notif_tile");
-        TextView notifTitle = makeLabel("Mock Notification", 15, true, 0xFFEEF3F8);
-        mockNotifStatus = makeLabel("Ready · Hold to Mute", 12, false, 0xFFFFCC80);
-        notifTile.addView(notifTitle);
-        notifTile.addView(mockNotifStatus);
-        attachMockTouchHandler(notifTile, false);
+        // Mock Notification Card
+        LinearLayout notif = new LinearLayout(this);
+        notif.setOrientation(LinearLayout.VERTICAL);
+        notif.setGravity(Gravity.CENTER_VERTICAL);
+        notif.setPadding(dp(14), dp(12), dp(14), dp(12));
+        notif.setBackground(MaterialYouTheme.roundedRect(theme.surfaceContainerHigh, 24f * density));
+        notif.setContentDescription("mock_notif_tile");
+        notif.setClickable(true);
+        notif.addView(M3Components.makeText(this, "Notification", 14f, true, theme.onSurface));
+        mockNotifStatus = M3Components.makeText(this, "Hold to mute", 12f, false, theme.onSurfaceVariant);
+        mockNotifStatus.setPadding(0, dp(2), 0, 0);
+        notif.addView(mockNotifStatus);
+        attachMockTouchHandler(notif, false);
 
-        LinearLayout.LayoutParams tileLp2 = new LinearLayout.LayoutParams(0, dp(88), 1f);
-        tileLp2.leftMargin = dp(8);
-        row.addView(notifTile, tileLp2);
+        LinearLayout.LayoutParams nLp = new LinearLayout.LayoutParams(0, dp(74), 1f);
+        nLp.leftMargin = dp(6);
+        tileRow.addView(notif, nLp);
 
-        eventLogText = makeLabel("Last event: none", 12, false, 0xFF9BA9B9);
-        LinearLayout.LayoutParams logLp = new LinearLayout.LayoutParams(
+        playgroundFeedback = M3Components.makeText(
+                this, "Ready · Summon cursor from an edge to test", 12f, false, theme.onSurfaceVariant);
+        playgroundFeedback.setPadding(dp(12), dp(9), dp(12), dp(9));
+        playgroundFeedback.setBackground(MaterialYouTheme.roundedRect(theme.surfaceContainer, 16f * density));
+        LinearLayout.LayoutParams fbLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        logLp.topMargin = dp(10);
-        card.addView(eventLogText, logLp);
+        fbLp.topMargin = dp(10);
+        card.addView(playgroundFeedback, fbLp);
 
         return card;
     }
@@ -141,7 +272,7 @@ public final class MainActivity extends Activity {
                     downXY[1] = event.getRawY();
                     downTime[0] = SystemClock.uptimeMillis();
                     maxDrag[0] = 0f;
-                    v.setAlpha(0.8f);
+                    v.setAlpha(0.84f);
                     return true;
                 case MotionEvent.ACTION_MOVE:
                     float dist = CursorMath.distance(downXY[0], downXY[1], event.getRawX(), event.getRawY());
@@ -158,13 +289,21 @@ public final class MainActivity extends Activity {
                             if (maxDrag[0] > 18f) {
                                 msg += " DRAG=" + Math.round(maxDrag[0]) + "px";
                             }
-                            mockWifiStatus.setText(msg);
-                            eventLogText.setText("Last event: WIFI_" + msg);
+                            mockWifiStatus.setText("Hold active · " + dur + " ms");
+                            mockWifiTile.setBackground(MaterialYouTheme.outlinedRoundedRect(
+                                    theme.primaryContainer, theme.tertiary, dp(2), 24f * density));
+                            playgroundFeedback.setBackground(
+                                    MaterialYouTheme.roundedRect(theme.tertiaryContainer, 16f * density));
+                            playgroundFeedback.setTextColor(theme.onTertiaryContainer);
+                            playgroundFeedback.setText("Wi-Fi tile held " + dur + " ms · Network picker opened");
                             Log.i(TAG, "MockWifiTile " + msg);
                         } else {
                             String msg = "NOTIF HOLD " + dur + "ms (Mute/Channel Controls)";
-                            mockNotifStatus.setText(msg);
-                            eventLogText.setText("Last event: " + msg);
+                            mockNotifStatus.setText("Held · " + dur + " ms");
+                            playgroundFeedback.setBackground(
+                                    MaterialYouTheme.roundedRect(theme.tertiaryContainer, 16f * density));
+                            playgroundFeedback.setTextColor(theme.onTertiaryContainer);
+                            playgroundFeedback.setText("Notification held " + dur + " ms · Channel controls opened");
                             Log.i(TAG, "MockNotifTile " + msg);
                         }
                     } else {
@@ -172,14 +311,22 @@ public final class MainActivity extends Activity {
                             wifiTapCount++;
                             wifiOn = !wifiOn;
                             String msg = "TAP #" + wifiTapCount + " (" + (wifiOn ? "ON" : "OFF") + ")";
-                            mockWifiStatus.setText(msg);
-                            eventLogText.setText("Last event: WIFI_" + msg);
+                            mockWifiStatus.setText((wifiOn ? "On" : "Off") + " · Tap #" + wifiTapCount);
+                            mockWifiTile.setBackground(MaterialYouTheme.roundedRect(
+                                    wifiOn ? theme.primaryContainer : theme.surfaceContainerHigh, 24f * density));
+                            playgroundFeedback.setBackground(
+                                    MaterialYouTheme.roundedRect(theme.secondaryContainer, 16f * density));
+                            playgroundFeedback.setTextColor(theme.onSecondaryContainer);
+                            playgroundFeedback.setText("Mock Wi-Fi " + msg);
                             Log.i(TAG, "MockWifiTile " + msg);
                         } else {
                             notifTapCount++;
                             String msg = "TAP #" + notifTapCount + " (Opened)";
-                            mockNotifStatus.setText(msg);
-                            eventLogText.setText("Last event: NOTIF_" + msg);
+                            mockNotifStatus.setText("Tapped #" + notifTapCount);
+                            playgroundFeedback.setBackground(
+                                    MaterialYouTheme.roundedRect(theme.secondaryContainer, 16f * density));
+                            playgroundFeedback.setTextColor(theme.onSecondaryContainer);
+                            playgroundFeedback.setText("Notification " + msg);
                             Log.i(TAG, "MockNotifTile " + msg);
                         }
                     }
@@ -193,89 +340,170 @@ public final class MainActivity extends Activity {
         });
     }
 
-    private View buildStatusCard() {
-        LinearLayout card = makeCard();
-        card.addView(makeSectionTitle("Accessibility Service"));
+    private View buildSettingsTab() {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
 
-        statusBadge = makeLabel("Checking...", 14, true, 0xFFFFB300);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(6);
-        card.addView(statusBadge, lp);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(16), dp(12), dp(16), dp(24));
+        scroll.addView(col, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        Button btn = new Button(this);
-        btn.setText("Open Accessibility Settings");
-        btn.setAllCaps(false);
-        btn.setTextColor(0xFF0F141B);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFF00BFA5);
-        bg.setCornerRadius(dp(10));
-        btn.setBackground(bg);
-        btn.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        TextView header = M3Components.makeText(this, "Pointer & gestures", 24f, true, theme.onSurface);
+        header.setPadding(dp(4), dp(4), dp(4), dp(6));
+        col.addView(header);
 
-        LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
-        btnLp.topMargin = dp(10);
-        card.addView(btn, btnLp);
-        return card;
+        // Group 1: Edge triggers
+        col.addView(M3Components.createSectionHeader(this, theme, density, "Edge triggers"));
+        LinearLayout g1 = makeStack();
+        g1.addView(M3Components.createSwitchRow(
+                this, theme, density, MaterialYouTheme.POS_TOP,
+                "Left edge trigger", "Bottom-left swipe zone",
+                prefs.isLeftEdgeEnabled(),
+                v -> {
+                    prefs.setLeftEdgeEnabled(v);
+                    refreshEdgeGuides();
+                }));
+        addStackSpacer(g1);
+        g1.addView(M3Components.createSwitchRow(
+                this, theme, density, MaterialYouTheme.POS_MIDDLE,
+                "Right edge trigger", "Bottom-right swipe zone",
+                prefs.isRightEdgeEnabled(),
+                v -> {
+                    prefs.setRightEdgeEnabled(v);
+                    refreshEdgeGuides();
+                }));
+        addStackSpacer(g1);
+        g1.addView(M3Components.createSliderRow(
+                this, theme, density, MaterialYouTheme.POS_BOTTOM,
+                "Bottom edge offset", 20, 160, prefs.getBottomOffsetDp(),
+                v -> v + " dp",
+                v -> {
+                    prefs.setBottomOffsetDp(v);
+                    refreshEdgeGuides();
+                }));
+        col.addView(g1);
+
+        // Group 2: Pointer & feel
+        col.addView(M3Components.createSectionHeader(this, theme, density, "Pointer & feel"));
+        LinearLayout g2 = makeStack();
+        g2.addView(M3Components.createSliderRow(
+                this, theme, density, MaterialYouTheme.POS_TOP,
+                "Cursor speed multiplier", 10, 30, Math.round(prefs.getSpeedMultiplier() * 10f),
+                v -> String.format("%.1f\u00D7", v / 10f),
+                v -> prefs.setSpeedMultiplier(v / 10f)));
+        addStackSpacer(g2);
+        g2.addView(M3Components.createSliderRow(
+                this, theme, density, MaterialYouTheme.POS_BOTTOM,
+                "Auto-hide timeout", 15, 80, Math.round(prefs.getAutoHideMs() / 100f),
+                v -> String.format("%.1f s", v / 10f),
+                v -> prefs.setAutoHideMs(v * 100)));
+        col.addView(g2);
+
+        // Group 3: Hold & drag
+        col.addView(M3Components.createSectionHeader(this, theme, density, "Hold & drag"));
+        LinearLayout g3 = makeStack();
+        LinearLayout segWrap = new LinearLayout(this);
+        segWrap.setPadding(dp(14), dp(12), dp(14), dp(12));
+        segWrap.setBackground(MaterialYouTheme.groupedRowBackground(
+                theme.surfaceContainer, MaterialYouTheme.POS_TOP, 24f * density, 4f * density));
+        segWrap.addView(M3Components.createSegmentedMode(this, theme, density, prefs.getHoldMode(),
+                prefs::setHoldMode), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        g3.addView(segWrap);
+        addStackSpacer(g3);
+        g3.addView(M3Components.createSliderRow(
+                this, theme, density, MaterialYouTheme.POS_MIDDLE,
+                "Hold trigger delay", 150, 600, prefs.getHoldDelayMs(),
+                v -> v + " ms",
+                prefs::setHoldDelayMs));
+        addStackSpacer(g3);
+        g3.addView(M3Components.createSliderRow(
+                this, theme, density, MaterialYouTheme.POS_BOTTOM,
+                "Fixed long-press fallback", 400, 1200, prefs.getFixedLongPressMs(),
+                v -> v + " ms",
+                prefs::setFixedLongPressMs));
+        col.addView(g3);
+
+        return scroll;
     }
 
-    private View buildSettingsCard() {
-        LinearLayout card = makeCard();
-        card.addView(makeSectionTitle("Pointer & Gesture Settings"));
+    private View buildBottomNavBar() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setBackgroundColor(theme.surfaceContainer);
 
-        addSwitchRow(card, "Left Edge Trigger", prefs.isLeftEdgeEnabled(), prefs::setLeftEdgeEnabled);
-        addSwitchRow(card, "Right Edge Trigger", prefs.isRightEdgeEnabled(), prefs::setRightEdgeEnabled);
-        addSwitchRow(card, "Edge Hint Pill (4 dp)", prefs.isEdgeHintEnabled(), prefs::setEdgeHintEnabled);
-        addSwitchRow(card, "Top Edge Dwell (Shade / QS)", prefs.isTopEdgeDwellEnabled(), prefs::setTopEdgeDwellEnabled);
+        LinearLayout homeItem = makeNavItem("Home", true);
+        homeItem.setContentDescription("nav_home");
+        homeItem.setOnClickListener(v -> selectTab(TAB_HOME));
+        bar.addView(homeItem, new LinearLayout.LayoutParams(0, dp(68), 1f));
 
-        // Hold Mode Selector
-        TextView modeLabel = makeLabel("Hold Mode", 13, true, 0xFF9BA9B9);
-        LinearLayout.LayoutParams mlLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        mlLp.topMargin = dp(12);
-        card.addView(modeLabel, mlLp);
+        LinearLayout settingsItem = makeNavItem("Settings", false);
+        settingsItem.setContentDescription("nav_settings");
+        settingsItem.setOnClickListener(v -> selectTab(TAB_SETTINGS));
+        bar.addView(settingsItem, new LinearLayout.LayoutParams(0, dp(68), 1f));
 
-        RadioGroup modeGroup = new RadioGroup(this);
-        modeGroup.setOrientation(RadioGroup.HORIZONTAL);
-        String[] modeNames = {"Auto (API 36+)", "Real-Time", "Fixed"};
-        int currentMode = prefs.getHoldMode();
-        for (int i = 0; i < modeNames.length; i++) {
-            RadioButton rb = new RadioButton(this);
-            rb.setId(1000 + i);
-            rb.setText(modeNames[i]);
-            rb.setTextColor(0xFFEEF3F8);
-            rb.setTextSize(12f);
-            modeGroup.addView(rb);
-            if (i == currentMode) {
-                rb.setChecked(true);
-            }
+        return bar;
+    }
+
+    private LinearLayout makeNavItem(String label, boolean isHome) {
+        LinearLayout item = new LinearLayout(this);
+        item.setOrientation(LinearLayout.VERTICAL);
+        item.setGravity(Gravity.CENTER);
+        item.setClickable(true);
+
+        TextView pill = new TextView(this);
+        pill.setGravity(Gravity.CENTER);
+        pill.setTextSize(13f);
+        pill.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        pill.setText(isHome ? "\u25CE" : "\u2699");
+        item.addView(pill, new LinearLayout.LayoutParams(dp(56), dp(30)));
+
+        TextView txt = M3Components.makeText(this, label, 12f, true, theme.onSurface);
+        txt.setPadding(0, dp(4), 0, 0);
+        item.addView(txt);
+
+        if (isHome) {
+            navHomePill = pill;
+            navHomeLabel = txt;
+        } else {
+            navSettingsPill = pill;
+            navSettingsLabel = txt;
         }
-        modeGroup.setOnCheckedChangeListener((g, checkedId) -> prefs.setHoldMode(checkedId - 1000));
-        card.addView(modeGroup);
+        return item;
+    }
 
-        addSeekRow(card, "Edge Bottom Offset", prefs.getBottomOffsetDp(), 20, 160, " dp",
-                prefs::setBottomOffsetDp);
-        addSeekRow(card, "Cursor Speed", Math.round(prefs.getSpeedMultiplier() * 10f), 10, 30, "x/10",
-                v -> prefs.setSpeedMultiplier(v / 10f));
-        addSeekRow(card, "Hold Trigger Delay", prefs.getHoldDelayMs(), 150, 600, " ms",
-                prefs::setHoldDelayMs);
-        addSeekRow(card, "Fixed Long Press Duration", prefs.getFixedLongPressMs(), 400, 1200, " ms",
-                prefs::setFixedLongPressMs);
-        addSeekRow(card, "Auto-Hide Timeout", prefs.getAutoHideMs(), 1500, 8000, " ms",
-                prefs::setAutoHideMs);
+    private void selectTab(int tab) {
+        activeTab = tab;
+        boolean home = (tab == TAB_HOME);
+        homeTabView.setVisibility(home ? View.VISIBLE : View.GONE);
+        settingsTabView.setVisibility(home ? View.GONE : View.VISIBLE);
 
-        return card;
+        navHomePill.setBackground(home
+                ? MaterialYouTheme.roundedRect(theme.secondaryContainer, 999f * density) : null);
+        navHomePill.setTextColor(home ? theme.onSecondaryContainer : theme.onSurfaceVariant);
+        navHomeLabel.setTextColor(home ? theme.onSurface : theme.onSurfaceVariant);
+
+        navSettingsPill.setBackground(!home
+                ? MaterialYouTheme.roundedRect(theme.secondaryContainer, 999f * density) : null);
+        navSettingsPill.setTextColor(!home ? theme.onSecondaryContainer : theme.onSurfaceVariant);
+        navSettingsLabel.setTextColor(!home ? theme.onSurface : theme.onSurfaceVariant);
+
+        refreshEdgeGuides();
     }
 
     private void refreshServiceStatus() {
+        if (statusBanner == null) {
+            return;
+        }
         boolean enabled = ReachCursorService.sRunning || isAccessibilityEnabledInSettings();
-        if (enabled) {
-            statusBadge.setText("Status: ACTIVE (ReachCursor One-Hand Pointer)");
-            statusBadge.setTextColor(0xFF00E676);
-        } else {
-            statusBadge.setText("Status: INACTIVE — Enable in Accessibility Settings");
-            statusBadge.setTextColor(0xFFFFB300);
+        statusBanner.setActive(enabled, theme, density);
+    }
+
+    private void refreshEdgeGuides() {
+        if (edgeGuideView != null) {
+            edgeGuideView.updateFromPrefs(prefs, activeTab == TAB_SETTINGS, theme);
         }
     }
 
@@ -285,118 +513,15 @@ public final class MainActivity extends Activity {
         return enabled != null && enabled.contains(getPackageName() + "/" + ReachCursorService.class.getName());
     }
 
-    private LinearLayout makeCard() {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(14), dp(14), dp(14), dp(14));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFF18212C);
-        bg.setCornerRadius(dp(14));
-        card.setBackground(bg);
-
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = dp(12);
-        card.setLayoutParams(lp);
-        return card;
+    private LinearLayout makeStack() {
+        LinearLayout stack = new LinearLayout(this);
+        stack.setOrientation(LinearLayout.VERTICAL);
+        return stack;
     }
 
-    private LinearLayout makeInteractiveTile(int color) {
-        LinearLayout tile = new LinearLayout(this);
-        tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setGravity(Gravity.CENTER_VERTICAL);
-        tile.setPadding(dp(12), dp(10), dp(12), dp(10));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(color);
-        bg.setCornerRadius(dp(12));
-        bg.setStroke(dp(1), 0x44FFFFFF);
-        tile.setBackground(bg);
-        tile.setClickable(true);
-        return tile;
-    }
-
-    private TextView makeSectionTitle(String text) {
-        return makeLabel(text, 16, true, 0xFFEEF3F8);
-    }
-
-    private TextView makeLabel(String text, float sp, boolean bold, int color) {
-        TextView tv = new TextView(this);
-        tv.setText(text);
-        tv.setTextSize(sp);
-        tv.setTextColor(color);
-        if (bold) {
-            tv.getPaint().setFakeBoldText(true);
-        }
-        return tv;
-    }
-
-    private interface BoolConsumer {
-        void accept(boolean value);
-    }
-
-    private interface IntConsumer {
-        void accept(int value);
-    }
-
-    private void addSwitchRow(LinearLayout parent, String title, boolean initial, BoolConsumer onChange) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(8);
-
-        TextView label = makeLabel(title, 14, false, 0xFFEEF3F8);
-        row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        Switch sw = new Switch(this);
-        sw.setChecked(initial);
-        sw.setOnCheckedChangeListener((btn, checked) -> onChange.accept(checked));
-        row.addView(sw);
-        parent.addView(row, lp);
-    }
-
-    private void addSeekRow(
-            LinearLayout parent,
-            String title,
-            int initial,
-            int min,
-            int max,
-            String suffix,
-            IntConsumer onChange) {
-        TextView label = makeLabel(formatSeekLabel(title, initial, suffix), 13, false, 0xFF9BA9B9);
-        LinearLayout.LayoutParams lLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lLp.topMargin = dp(10);
-        parent.addView(label, lLp);
-
-        SeekBar sb = new SeekBar(this);
-        sb.setMax(max - min);
-        sb.setProgress(CursorMath.clampInt(initial - min, 0, max - min));
-        sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                int val = min + progress;
-                label.setText(formatSeekLabel(title, val, suffix));
-                if (fromUser) {
-                    onChange.accept(val);
-                }
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {}
-
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {}
-        });
-        parent.addView(sb);
-    }
-
-    private String formatSeekLabel(String title, int val, String suffix) {
-        if ("x/10".equals(suffix)) {
-            return title + ": " + String.format("%.1fx", val / 10f);
-        }
-        return title + ": " + val + suffix;
+    private void addStackSpacer(LinearLayout stack) {
+        View spacer = new View(this);
+        stack.addView(spacer, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3)));
     }
 
     private int dp(float dp) {
