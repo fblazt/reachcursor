@@ -1,0 +1,15 @@
+# Build outputs & signing artifacts
+build/
+*.apk
+*.aab
+*.dex
+*.class
+*.keystore
+*.jks
+
+# OS & editor files
+.DS_Store
+.idea/
+*.iml
+*.swp
+*~

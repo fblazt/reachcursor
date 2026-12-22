@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ReachCursor</string>
+    <string name="service_label">ReachCursor One-Hand Pointer</string>
+    <string name="service_description">Provides an edge-triggered one-handed pointer, tap, top-edge shade dwell, and real-time hold &amp; drag gestures without reading screen content.</string>
+</resources>

@@ -1,0 +1,117 @@
+package com.reachcursor;
+
+/**
+ * Pure Java geometry & clamping helpers for ReachCursor.
+ * Intentionally has zero android.* imports so host JVM unit tests run without android.jar stubs.
+ */
+public final class CursorMath {
+
+    public static final int TOP_EDGE_NOTIFICATIONS = 0;
+    public static final int TOP_EDGE_QUICK_SETTINGS = 1;
+
+    private CursorMath() {}
+
+    public static float clamp(float value, float min, float max) {
+        if (max < min) {
+            return min;
+        }
+        if (value < min) {
+            return min;
+        }
+        if (value > max) {
+            return max;
+        }
+        return value;
+    }
+
+    public static int clampInt(int value, int min, int max) {
+        if (max < min) {
+            return min;
+        }
+        if (value < min) {
+            return min;
+        }
+        if (value > max) {
+            return max;
+        }
+        return value;
+    }
+
+    public static float distance(float x1, float y1, float x2, float y2) {
+        float dx = x2 - x1;
+        float dy = y2 - y1;
+        return (float) Math.hypot(dx, dy);
+    }
+
+    /**
+     * Scales thumb deltas by speedMultiplier and clamps cursor coordinates to
+     * [0, screenW - 1] x [0, screenH - 1].
+     */
+    public static float[] computeScaledCursor(
+            float curX,
+            float curY,
+            float dx,
+            float dy,
+            float speedMultiplier,
+            int screenW,
+            int screenH) {
+        float maxX = Math.max(0, screenW - 1);
+        float maxY = Math.max(0, screenH - 1);
+        float nextX = clamp(curX + dx * speedMultiplier, 0f, maxX);
+        float nextY = clamp(curY + dy * speedMultiplier, 0f, maxY);
+        return new float[] {nextX, nextY};
+    }
+
+    /**
+     * Initial cursor placement when summoned from left (32% X) or right (68% X) edge,
+     * offset upward by 36% of screen height from thumbY.
+     */
+    public static float[] computeInitialCursor(
+            boolean fromLeftEdge, float thumbY, int screenW, int screenH) {
+        float maxX = Math.max(0, screenW - 1);
+        float maxY = Math.max(0, screenH - 1);
+        float x = clamp((fromLeftEdge ? 0.32f : 0.68f) * screenW, 0f, maxX);
+        float y = clamp(thumbY - 0.36f * screenH, 0f, maxY);
+        return new float[] {x, y};
+    }
+
+    /**
+     * Clamps tracker center so the circular tracker stays completely within display bounds.
+     */
+    public static float[] computeTrackerCenter(
+            float rawX, float rawY, float trackerRadiusPx, int screenW, int screenH) {
+        float r = Math.max(0f, trackerRadiusPx);
+        float minX = Math.min(r, screenW / 2f);
+        float maxX = Math.max(minX, screenW - r);
+        float minY = Math.min(r, screenH / 2f);
+        float maxY = Math.max(minY, screenH - r);
+        return new float[] {clamp(rawX, minX, maxX), clamp(rawY, minY, maxY)};
+    }
+
+    /**
+     * Computes {topY, height} for an edge trigger strip so it never clips off-screen
+     * even in short landscape orientations.
+     */
+    public static int[] computeTriggerBounds(int screenH, int triggerHeightPx, int bottomOffsetPx) {
+        int safeScreenH = Math.max(1, screenH);
+        int height = clampInt(triggerHeightPx, 1, safeScreenH);
+        int maxBottomOffset = Math.max(0, safeScreenH - height);
+        int clampedBottomOffset = clampInt(bottomOffsetPx, 0, maxBottomOffset);
+        int topY = safeScreenH - clampedBottomOffset - height;
+        return new int[] {topY, height};
+    }
+
+    public static boolean isInsideDeadzone(
+            float originX, float originY, float curX, float curY, float deadzonePx) {
+        return distance(originX, originY, curX, curY) <= Math.max(0f, deadzonePx);
+    }
+
+    public static boolean isPointInRect(
+            float x, float y, float left, float top, float right, float bottom) {
+        return x >= left && x <= right && y >= top && y <= bottom;
+    }
+
+    public static int resolveTopEdgeZone(float cursorX, int screenW) {
+        return cursorX < (screenW / 2f) ? TOP_EDGE_NOTIFICATIONS : TOP_EDGE_QUICK_SETTINGS;
+    }
+}
