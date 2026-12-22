@@ -2,6 +2,7 @@ package com.reachcursor;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.os.Handler;
 import android.os.Looper;
@@ -35,9 +36,11 @@ public final class TrackerView extends View {
     private final float moveThresholdPx;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
-    private final Paint fillPaint;
-    private final Paint strokePaint;
-    private final Paint centerDotPaint;
+    private MaterialYouTheme theme;
+    private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint innerRingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint centerDotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private int holdDelayMs = Prefs.DEFAULT_HOLD_DELAY_MS;
     private int visualMode = VISUAL_NORMAL;
@@ -64,18 +67,23 @@ public final class TrackerView extends View {
         this.density = context.getResources().getDisplayMetrics().density;
         this.moveThresholdPx = 10f * density;
 
-        this.fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        this.fillPaint.setStyle(Paint.Style.FILL);
-        this.fillPaint.setColor(0x66121822);
+        fillPaint.setStyle(Paint.Style.FILL);
+        strokePaint.setStyle(Paint.Style.STROKE);
+        strokePaint.setStrokeWidth(2.5f * density);
 
-        this.strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        this.strokePaint.setStyle(Paint.Style.STROKE);
-        this.strokePaint.setStrokeWidth(2.5f * density);
-        this.strokePaint.setColor(0xCC00BFA5);
+        innerRingPaint.setStyle(Paint.Style.STROKE);
+        innerRingPaint.setStrokeWidth(1.5f * density);
+        innerRingPaint.setPathEffect(new DashPathEffect(new float[] {4f * density, 4f * density}, 0f));
 
-        this.centerDotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        this.centerDotPaint.setStyle(Paint.Style.FILL);
-        this.centerDotPaint.setColor(0x9900BFA5);
+        centerDotPaint.setStyle(Paint.Style.FILL);
+
+        applyTheme(MaterialYouTheme.from(context));
+    }
+
+    public void applyTheme(MaterialYouTheme newTheme) {
+        this.theme = newTheme;
+        updateVisualPaints();
+        invalidate();
     }
 
     public void setHoldDelayMs(int holdDelayMs) {
@@ -85,14 +93,25 @@ public final class TrackerView extends View {
     public void setVisualMode(int mode) {
         if (this.visualMode != mode) {
             this.visualMode = mode;
-            if (mode == VISUAL_NORMAL) {
-                strokePaint.setColor(0xCC00BFA5);
-                centerDotPaint.setColor(0x9900BFA5);
-            } else {
-                strokePaint.setColor(0xEEFFB300);
-                centerDotPaint.setColor(0xCCFFB300);
-            }
+            updateVisualPaints();
             invalidate();
+        }
+    }
+
+    private void updateVisualPaints() {
+        if (theme == null) {
+            return;
+        }
+        if (visualMode == VISUAL_NORMAL) {
+            fillPaint.setColor(MaterialYouTheme.withAlpha(theme.surfaceContainerHigh, 232));
+            strokePaint.setColor(theme.primary);
+            innerRingPaint.setColor(MaterialYouTheme.withAlpha(theme.primary, 92));
+            centerDotPaint.setColor(MaterialYouTheme.withAlpha(theme.primary, 180));
+        } else {
+            fillPaint.setColor(MaterialYouTheme.withAlpha(theme.tertiaryContainer, 236));
+            strokePaint.setColor(theme.tertiary);
+            innerRingPaint.setColor(MaterialYouTheme.withAlpha(theme.tertiary, 145));
+            centerDotPaint.setColor(theme.tertiary);
         }
     }
 
@@ -114,7 +133,9 @@ public final class TrackerView extends View {
         }
         canvas.drawCircle(cx, cy, radius, fillPaint);
         canvas.drawCircle(cx, cy, radius, strokePaint);
-        canvas.drawCircle(cx, cy, 4f * density, centerDotPaint);
+        canvas.drawCircle(cx, cy, radius * 0.68f, innerRingPaint);
+        float dotR = (visualMode == VISUAL_NORMAL ? 6f : 8f) * density;
+        canvas.drawCircle(cx, cy, dotR, centerDotPaint);
     }
 
     @Override

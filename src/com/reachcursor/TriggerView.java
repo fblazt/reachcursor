@@ -1,15 +1,16 @@
 package com.reachcursor;
 
 import android.content.Context;
-import android.graphics.Canvas;
-import android.graphics.Paint;
 import android.graphics.Rect;
-import android.graphics.RectF;
 import android.view.MotionEvent;
 import android.view.View;
 
 import java.util.Collections;
 
+/**
+ * Transparent system-wide edge trigger strip. Visual edge guide pills are scoped
+ * exclusively to the ReachCursor app UI (EdgeGuideView) so third-party apps stay uncluttered.
+ */
 public final class TriggerView extends View {
 
     public interface Listener {
@@ -20,13 +21,9 @@ public final class TriggerView extends View {
 
     private final boolean fromLeftEdge;
     private final Listener listener;
-    private final float density;
     private final float summonThresholdPx;
     private final float maxVerticalDriftPx;
-    private final Paint hintPaint;
-    private final RectF hintRect = new RectF();
 
-    private boolean edgeHintEnabled = true;
     private int activePointerId = MotionEvent.INVALID_POINTER_ID;
     private float downRawX;
     private float downRawY;
@@ -39,20 +36,9 @@ public final class TriggerView extends View {
         super(context);
         this.fromLeftEdge = fromLeftEdge;
         this.listener = listener;
-        this.density = context.getResources().getDisplayMetrics().density;
+        float density = context.getResources().getDisplayMetrics().density;
         this.summonThresholdPx = 9f * density;
         this.maxVerticalDriftPx = 28f * density;
-
-        this.hintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        this.hintPaint.setColor(0x8800BFA5);
-        this.hintPaint.setStyle(Paint.Style.FILL);
-    }
-
-    public void setEdgeHintEnabled(boolean enabled) {
-        if (this.edgeHintEnabled != enabled) {
-            this.edgeHintEnabled = enabled;
-            invalidate();
-        }
     }
 
     @Override
@@ -63,21 +49,6 @@ public final class TriggerView extends View {
         if (w > 0 && h > 0) {
             setSystemGestureExclusionRects(Collections.singletonList(new Rect(0, 0, w, h)));
         }
-    }
-
-    @Override
-    protected void onDraw(Canvas canvas) {
-        super.onDraw(canvas);
-        if (!edgeHintEnabled) {
-            return;
-        }
-        float pillW = 4f * density;
-        float marginV = Math.min(20f * density, getHeight() * 0.2f);
-        float left = fromLeftEdge ? 0f : (getWidth() - pillW);
-        float right = left + pillW;
-        hintRect.set(left, marginV, right, getHeight() - marginV);
-        float radius = pillW / 2f;
-        canvas.drawRoundRect(hintRect, radius, radius, hintPaint);
     }
 
     @Override

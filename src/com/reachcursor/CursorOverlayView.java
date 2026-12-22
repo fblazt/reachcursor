@@ -3,11 +3,17 @@ package com.reachcursor;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.Path;
+import android.graphics.RadialGradient;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.os.SystemClock;
 import android.view.View;
 
+/**
+ * Full-screen non-touchable overlay rendering the whisper-soft translucent
+ * Material You touch-dot pointer, tap ripple, warm amber HOLD/RELEASE state,
+ * and top-edge dwell progress arc.
+ */
 public final class CursorOverlayView extends View {
 
     public static final int BADGE_NONE = 0;
@@ -17,15 +23,19 @@ public final class CursorOverlayView extends View {
     private static final long TAP_FLASH_DURATION_MS = 220L;
 
     private final float density;
-    private final Paint arrowFillPaint;
-    private final Paint arrowStrokePaint;
-    private final Paint ripplePaint;
-    private final Paint holdHaloPaint;
-    private final Paint badgeBgPaint;
-    private final Paint badgeTextPaint;
-    private final Paint dwellArcPaint;
+    private MaterialYouTheme theme;
 
-    private final Path arrowPath = new Path();
+    private final Paint orbFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint orbRingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint coreDotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint ripplePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint holdHaloFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint holdHaloStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint badgeBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint badgeTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint dwellTrackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint dwellArcPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
     private final RectF badgeRect = new RectF();
     private final RectF dwellRect = new RectF();
 
@@ -40,41 +50,44 @@ public final class CursorOverlayView extends View {
         super(context);
         this.density = context.getResources().getDisplayMetrics().density;
 
-        arrowFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        arrowFillPaint.setStyle(Paint.Style.FILL);
-        arrowFillPaint.setColor(0xFFFFFFFF);
+        orbFillPaint.setStyle(Paint.Style.FILL);
+        orbRingPaint.setStyle(Paint.Style.STROKE);
+        orbRingPaint.setStrokeWidth(1.5f * density);
 
-        arrowStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        arrowStrokePaint.setStyle(Paint.Style.STROKE);
-        arrowStrokePaint.setStrokeWidth(2.2f * density);
-        arrowStrokePaint.setStrokeJoin(Paint.Join.ROUND);
-        arrowStrokePaint.setColor(0xFF0F141B);
+        coreDotPaint.setStyle(Paint.Style.FILL);
 
-        ripplePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         ripplePaint.setStyle(Paint.Style.STROKE);
-        ripplePaint.setStrokeWidth(3f * density);
-        ripplePaint.setColor(0xFF00BFA5);
+        ripplePaint.setStrokeWidth(1.5f * density);
 
-        holdHaloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        holdHaloPaint.setStyle(Paint.Style.STROKE);
-        holdHaloPaint.setStrokeWidth(3.5f * density);
-        holdHaloPaint.setColor(0xEEFFB300);
+        holdHaloFillPaint.setStyle(Paint.Style.FILL);
+        holdHaloStrokePaint.setStyle(Paint.Style.STROKE);
+        holdHaloStrokePaint.setStrokeWidth(1.5f * density);
 
-        badgeBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         badgeBgPaint.setStyle(Paint.Style.FILL);
-        badgeBgPaint.setColor(0xEEFFB300);
 
-        badgeTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        badgeTextPaint.setColor(0xFF10151C);
         badgeTextPaint.setTextSize(11f * density);
         badgeTextPaint.setFakeBoldText(true);
         badgeTextPaint.setTextAlign(Paint.Align.CENTER);
 
-        dwellArcPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        dwellTrackPaint.setStyle(Paint.Style.STROKE);
+        dwellTrackPaint.setStrokeWidth(2.5f * density);
+
         dwellArcPaint.setStyle(Paint.Style.STROKE);
-        dwellArcPaint.setStrokeWidth(3f * density);
+        dwellArcPaint.setStrokeWidth(2.5f * density);
         dwellArcPaint.setStrokeCap(Paint.Cap.ROUND);
-        dwellArcPaint.setColor(0xFF00BFA5);
+
+        applyTheme(MaterialYouTheme.from(context));
+    }
+
+    public void applyTheme(MaterialYouTheme newTheme) {
+        this.theme = newTheme;
+        badgeBgPaint.setColor(theme.tertiaryContainer);
+        badgeTextPaint.setColor(theme.onTertiaryContainer);
+        dwellTrackPaint.setColor(MaterialYouTheme.withAlpha(theme.surfaceContainerHighest, 155));
+        dwellArcPaint.setColor(theme.primary);
+        holdHaloFillPaint.setColor(MaterialYouTheme.withAlpha(theme.tertiary, 26));
+        holdHaloStrokePaint.setColor(MaterialYouTheme.withAlpha(theme.tertiary, 115));
+        invalidate();
     }
 
     public void setCursorVisible(boolean visible) {
@@ -120,17 +133,20 @@ public final class CursorOverlayView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        if (!cursorVisible) {
+        if (!cursorVisible || theme == null) {
             return;
         }
 
-        // 1. Tap ripple flash
+        boolean isHolding = (badgeMode != BADGE_NONE);
+        int accent = isHolding ? theme.tertiary : theme.primary;
+
+        // 1. Concentric tap ripple
         if (tapFlashStartMs > 0L) {
             long elapsed = SystemClock.uptimeMillis() - tapFlashStartMs;
             if (elapsed < TAP_FLASH_DURATION_MS) {
                 float t = elapsed / (float) TAP_FLASH_DURATION_MS;
-                float r = (8f + 24f * t) * density;
-                ripplePaint.setAlpha((int) (255 * (1f - t)));
+                float r = (13f + 16f * t) * density;
+                ripplePaint.setColor(MaterialYouTheme.withAlpha(theme.primary, (int) (130 * (1f - t))));
                 canvas.drawCircle(cursorX, cursorY, r, ripplePaint);
                 postInvalidateOnAnimation();
             } else {
@@ -138,26 +154,36 @@ public final class CursorOverlayView extends View {
             }
         }
 
-        // 2. Top-edge dwell progress arc
+        // 2. Top-edge dwell progress ring
         if (dwellProgress > 0f) {
-            float r = 18f * density;
+            float r = 21f * density;
             dwellRect.set(cursorX - r, cursorY - r, cursorX + r, cursorY + r);
+            canvas.drawCircle(cursorX, cursorY, r, dwellTrackPaint);
             canvas.drawArc(dwellRect, -90f, 360f * dwellProgress, false, dwellArcPaint);
         }
 
-        // 3. Amber HOLD / RELEASE halo & pill badge
-        if (badgeMode != BADGE_NONE) {
-            canvas.drawCircle(cursorX, cursorY, 16f * density, holdHaloPaint);
+        // 3. Soft translucent amber outer halo & borderless tonal HOLD / RELEASE pill
+        if (isHolding) {
+            float haloR = 21f * density;
+            canvas.drawCircle(cursorX, cursorY, haloR, holdHaloFillPaint);
+            canvas.drawCircle(cursorX, cursorY, haloR, holdHaloStrokePaint);
+
             String label = (badgeMode == BADGE_HOLD) ? "HOLD" : "RELEASE";
-            float padH = 8f * density;
+            float padH = 10f * density;
             float textW = badgeTextPaint.measureText(label);
             float pillW = textW + 2f * padH;
-            float pillH = 20f * density;
-            float left = CursorMath.clamp(cursorX - pillW / 2f, 4f * density, getWidth() - pillW - 4f * density);
-            float top = cursorY - 38f * density;
-            if (top < 4f * density) {
-                top = cursorY + 26f * density;
+            float pillH = 22f * density;
+
+            float left = cursorX + 28f * density;
+            if (left + pillW > getWidth() - 6f * density) {
+                left = cursorX - 28f * density - pillW;
             }
+            left = CursorMath.clamp(left, 6f * density, Math.max(6f * density, getWidth() - pillW - 6f * density));
+            float top = CursorMath.clamp(
+                    cursorY - pillH / 2f,
+                    6f * density,
+                    Math.max(6f * density, getHeight() - pillH - 6f * density));
+
             badgeRect.set(left, top, left + pillW, top + pillH);
             canvas.drawRoundRect(badgeRect, pillH / 2f, pillH / 2f, badgeBgPaint);
             Paint.FontMetrics fm = badgeTextPaint.getFontMetrics();
@@ -165,20 +191,29 @@ public final class CursorOverlayView extends View {
             canvas.drawText(label, badgeRect.centerX(), textY, badgeTextPaint);
         }
 
-        // 4. 56dp pointer arrow with sharp tip exactly at (cursorX, cursorY)
-        float s = 24f * density;
-        arrowPath.reset();
-        arrowPath.moveTo(cursorX, cursorY);
-        arrowPath.lineTo(cursorX + 0.72f * s, cursorY + 0.56f * s);
-        arrowPath.lineTo(cursorX + 0.36f * s, cursorY + 0.62f * s);
-        arrowPath.lineTo(cursorX + 0.50f * s, cursorY + 0.96f * s);
-        arrowPath.lineTo(cursorX + 0.34f * s, cursorY + 1.03f * s);
-        arrowPath.lineTo(cursorX + 0.20f * s, cursorY + 0.68f * s);
-        arrowPath.lineTo(cursorX, cursorY + 0.88f * s);
-        arrowPath.close();
+        // 4. Whisper-soft translucent Material You touch-dot pointer centered at (cursorX, cursorY)
+        float orbR = 13f * density;
+        int centerAlpha = isHolding ? 66 : 56;
+        int midAlpha = isHolding ? 30 : 26;
+        RadialGradient grad = new RadialGradient(
+                cursorX,
+                cursorY,
+                orbR,
+                new int[] {
+                    MaterialYouTheme.withAlpha(accent, centerAlpha),
+                    MaterialYouTheme.withAlpha(accent, midAlpha),
+                    MaterialYouTheme.withAlpha(accent, 0)
+                },
+                new float[] {0f, 0.72f, 1f},
+                Shader.TileMode.CLAMP);
+        orbFillPaint.setShader(grad);
+        canvas.drawCircle(cursorX, cursorY, orbR, orbFillPaint);
 
-        arrowFillPaint.setColor(badgeMode != BADGE_NONE ? 0xFFFFE082 : 0xFFFFFFFF);
-        canvas.drawPath(arrowPath, arrowFillPaint);
-        canvas.drawPath(arrowPath, arrowStrokePaint);
+        orbRingPaint.setColor(MaterialYouTheme.withAlpha(accent, isHolding ? 174 : 134));
+        canvas.drawCircle(cursorX, cursorY, orbR, orbRingPaint);
+
+        float coreR = (isHolding ? 3.5f : 3.0f) * density;
+        coreDotPaint.setColor(MaterialYouTheme.withAlpha(accent, isHolding ? 242 : 230));
+        canvas.drawCircle(cursorX, cursorY, coreR, coreDotPaint);
     }
 }

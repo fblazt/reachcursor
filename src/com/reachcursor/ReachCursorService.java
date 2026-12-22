@@ -171,6 +171,7 @@ public final class ReachCursorService extends AccessibilityService {
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        refreshOverlayTheme();
         handleDisplayMetricsChanged();
     }
 
@@ -307,17 +308,25 @@ public final class ReachCursorService extends AccessibilityService {
         windowManager.addView(trackerView, trackerParams);
     }
 
+    private void refreshOverlayTheme() {
+        MaterialYouTheme theme = MaterialYouTheme.from(this);
+        if (cursorOverlay != null) {
+            cursorOverlay.applyTheme(theme);
+        }
+        if (trackerView != null) {
+            trackerView.applyTheme(theme);
+        }
+    }
+
     private void applyPrefs() {
         if (prefs == null) {
             return;
         }
         if (leftTrigger != null) {
             leftTrigger.setVisibility(prefs.isLeftEdgeEnabled() ? View.VISIBLE : View.GONE);
-            leftTrigger.setEdgeHintEnabled(prefs.isEdgeHintEnabled());
         }
         if (rightTrigger != null) {
             rightTrigger.setVisibility(prefs.isRightEdgeEnabled() ? View.VISIBLE : View.GONE);
-            rightTrigger.setEdgeHintEnabled(prefs.isEdgeHintEnabled());
         }
         if (trackerView != null) {
             trackerView.setHoldDelayMs(prefs.getHoldDelayMs());
