@@ -161,6 +161,21 @@ public final class M3Components {
             int initial,
             ValueFormatter formatter,
             IntConsumer onChange) {
+        return createSliderRow(ctx, theme, density, position, title, null, min, max, initial, formatter, onChange);
+    }
+
+    public static View createSliderRow(
+            Context ctx,
+            MaterialYouTheme theme,
+            float density,
+            int position,
+            String title,
+            String subtitle,
+            int min,
+            int max,
+            int initial,
+            ValueFormatter formatter,
+            IntConsumer onChange) {
         LinearLayout row = new LinearLayout(ctx);
         row.setOrientation(LinearLayout.VERTICAL);
         row.setPadding(dp(18, density), dp(14, density), dp(18, density), dp(14, density));
@@ -179,6 +194,12 @@ public final class M3Components {
         valPill.setBackground(MaterialYouTheme.roundedRect(theme.secondaryContainer, 999f * density));
         top.addView(valPill);
         row.addView(top);
+
+        if (subtitle != null && !subtitle.isEmpty()) {
+            TextView sub = makeText(ctx, subtitle, 12f, false, theme.onSurfaceVariant);
+            sub.setPadding(0, dp(2, density), 0, 0);
+            row.addView(sub);
+        }
 
         M3SliderView slider = new M3SliderView(ctx, theme, min, max, initial);
         slider.setOnValueChangeListener((v, fromUser) -> {

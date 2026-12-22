@@ -17,6 +17,7 @@ public final class TrackerView extends View {
 
     public interface Listener {
         void onInteractionStart();
+        void onInteractionCancelled();
         void onCursorMove(float dx, float dy, float rawX, float rawY);
         void onCursorMoveEnd();
         void onShortTap();
@@ -216,6 +217,8 @@ public final class TrackerView extends View {
 
         if (prevState == STATE_HOLDING_PENDING && !cancelled) {
             listener.onShortTap();
+        } else if (prevState == STATE_HOLDING_PENDING) {
+            listener.onInteractionCancelled();
         } else if (prevState == STATE_HOLD_ACTIVE) {
             listener.onHoldReleased(cancelled);
         } else if (prevState == STATE_MOVING_CURSOR) {

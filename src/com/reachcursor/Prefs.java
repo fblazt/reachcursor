@@ -108,11 +108,11 @@ public final class Prefs {
     }
 
     public int getAutoHideMs() {
-        return CursorMath.clampInt(sp.getInt(KEY_AUTO_HIDE_MS, DEFAULT_AUTO_HIDE_MS), 1500, 8000);
+        return CursorMath.clampInt(sp.getInt(KEY_AUTO_HIDE_MS, DEFAULT_AUTO_HIDE_MS), 1000, 8000);
     }
 
     public void setAutoHideMs(int ms) {
-        sp.edit().putInt(KEY_AUTO_HIDE_MS, CursorMath.clampInt(ms, 1500, 8000)).apply();
+        sp.edit().putInt(KEY_AUTO_HIDE_MS, CursorMath.clampInt(ms, 1000, 8000)).apply();
     }
 
     public boolean isTopEdgeDwellEnabled() {

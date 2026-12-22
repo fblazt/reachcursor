@@ -56,6 +56,7 @@ public final class ReachCursorService extends AccessibilityService {
     private float density = 3f;
 
     private boolean cursorActive = false;
+    private boolean fingerDown = false;
     private boolean waitingForFixedRelease = false;
     private float cursorX;
     private float cursorY;
@@ -69,7 +70,10 @@ public final class ReachCursorService extends AccessibilityService {
     private final Runnable autoHideRunnable = new Runnable() {
         @Override
         public void run() {
-            if (cursorActive && !holdController.isHoldActive() && !waitingForFixedRelease) {
+            if (cursorActive
+                    && !fingerDown
+                    && !holdController.isHoldActive()
+                    && !waitingForFixedRelease) {
                 dismissCursor("timeout");
             }
         }
@@ -98,7 +102,7 @@ public final class ReachCursorService extends AccessibilityService {
                 dwellArmed = false;
                 dwellCooldownUntilMs = SystemClock.uptimeMillis() + TOP_DWELL_COOLDOWN_MS;
                 stopTopDwell();
-                resetAutoHideTimer();
+                scheduleAutoHideAfterLift();
             } else {
                 mainHandler.postDelayed(this, 30L);
             }
@@ -237,9 +241,10 @@ public final class ReachCursorService extends AccessibilityService {
 
             @Override
             public void onSummonEnd() {
+                fingerDown = false;
                 if (cursorActive) {
                     setTriggersTouchable(false);
-                    resetAutoHideTimer();
+                    scheduleAutoHideAfterLift();
                     Log.i(TAG, "SummonEnd tracker=("
                             + (trackerParams.x + trackerParams.width / 2) + ","
                             + (trackerParams.y + trackerParams.height / 2) + ")"
@@ -266,7 +271,14 @@ public final class ReachCursorService extends AccessibilityService {
         trackerView = new TrackerView(this, new TrackerView.Listener() {
             @Override
             public void onInteractionStart() {
-                mainHandler.removeCallbacks(autoHideRunnable);
+                fingerDown = true;
+                cancelAutoHideTimer();
+            }
+
+            @Override
+            public void onInteractionCancelled() {
+                fingerDown = false;
+                scheduleAutoHideAfterLift();
             }
 
             @Override
@@ -277,7 +289,8 @@ public final class ReachCursorService extends AccessibilityService {
 
             @Override
             public void onCursorMoveEnd() {
-                resetAutoHideTimer();
+                fingerDown = false;
+                scheduleAutoHideAfterLift();
                 Log.i(TAG, "TrackerMoveEnd tracker=("
                         + (trackerParams.x + trackerParams.width / 2) + ","
                         + (trackerParams.y + trackerParams.height / 2) + ")"
@@ -367,8 +380,10 @@ public final class ReachCursorService extends AccessibilityService {
 
     private void summonCursor(boolean fromLeftEdge, float thumbRawX, float thumbRawY) {
         cursorActive = true;
+        fingerDown = true;
         waitingForFixedRelease = false;
         dwellArmed = true;
+        cancelAutoHideTimer();
         stopTopDwell();
 
         float[] initialCursor = CursorMath.computeInitialCursor(fromLeftEdge, thumbRawY, screenW, screenH);
@@ -392,7 +407,6 @@ public final class ReachCursorService extends AccessibilityService {
         cursorOverlay.setCursorVisible(true);
 
         playHaptic(VibrationEffect.EFFECT_TICK);
-        resetAutoHideTimer();
         Log.i(TAG, "Summon " + (fromLeftEdge ? "left" : "right")
                 + " tracker=(" + (trackerPos[0] + trackerSize / 2) + "," + (trackerPos[1] + trackerSize / 2) + ")"
                 + " cursor=(" + Math.round(cursorX) + "," + Math.round(cursorY) + ")");
@@ -421,6 +435,7 @@ public final class ReachCursorService extends AccessibilityService {
     }
 
     private void handleShortTap() {
+        fingerDown = false;
         stopTopDwell();
         final boolean overlap = isCursorOverTracker();
         cursorOverlay.triggerTapFlash();
@@ -437,15 +452,13 @@ public final class ReachCursorService extends AccessibilityService {
                     if (overlap && cursorActive) {
                         setTrackerTouchable(true);
                     }
-                    if (cursorActive) {
-                        resetAutoHideTimer();
-                    }
+                    scheduleAutoHideAfterLift();
                 });
     }
 
     private void handleHoldTriggered() {
         stopTopDwell();
-        mainHandler.removeCallbacks(autoHideRunnable);
+        cancelAutoHideTimer();
         playHaptic(VibrationEffect.EFFECT_HEAVY_CLICK);
 
         int mode = prefs.getHoldMode();
@@ -480,9 +493,7 @@ public final class ReachCursorService extends AccessibilityService {
                         if (cursorOverlay != null) {
                             cursorOverlay.setBadgeMode(CursorOverlayView.BADGE_NONE);
                         }
-                        if (cursorActive) {
-                            resetAutoHideTimer();
-                        }
+                        scheduleAutoHideAfterLift();
                     }
                 });
     }
@@ -509,6 +520,7 @@ public final class ReachCursorService extends AccessibilityService {
     }
 
     private void handleHoldReleased(boolean aborted) {
+        fingerDown = false;
         if (waitingForFixedRelease) {
             waitingForFixedRelease = false;
             trackerView.setVisualMode(TrackerView.VISUAL_NORMAL);
@@ -528,12 +540,10 @@ public final class ReachCursorService extends AccessibilityService {
                             if (overlap && cursorActive) {
                                 setTrackerTouchable(true);
                             }
-                            if (cursorActive) {
-                                resetAutoHideTimer();
-                            }
+                            scheduleAutoHideAfterLift();
                         });
-            } else if (cursorActive) {
-                resetAutoHideTimer();
+            } else {
+                scheduleAutoHideAfterLift();
             }
             return;
         }
@@ -543,9 +553,7 @@ public final class ReachCursorService extends AccessibilityService {
         } else {
             trackerView.setVisualMode(TrackerView.VISUAL_NORMAL);
             cursorOverlay.setBadgeMode(CursorOverlayView.BADGE_NONE);
-            if (cursorActive) {
-                resetAutoHideTimer();
-            }
+            scheduleAutoHideAfterLift();
         }
     }
 
@@ -590,8 +598,9 @@ public final class ReachCursorService extends AccessibilityService {
         }
         Log.i(TAG, "Dismissed reason=" + reason);
         cursorActive = false;
+        fingerDown = false;
         waitingForFixedRelease = false;
-        mainHandler.removeCallbacks(autoHideRunnable);
+        cancelAutoHideTimer();
         stopTopDwell();
         if (holdController != null && holdController.isHoldActive()) {
             holdController.cancelActiveHold();
@@ -606,9 +615,16 @@ public final class ReachCursorService extends AccessibilityService {
         setTriggersTouchable(true);
     }
 
-    private void resetAutoHideTimer() {
+    private void cancelAutoHideTimer() {
         mainHandler.removeCallbacks(autoHideRunnable);
-        if (cursorActive) {
+    }
+
+    private void scheduleAutoHideAfterLift() {
+        mainHandler.removeCallbacks(autoHideRunnable);
+        if (cursorActive
+                && !fingerDown
+                && !holdController.isHoldActive()
+                && !waitingForFixedRelease) {
             mainHandler.postDelayed(autoHideRunnable, prefs.getAutoHideMs());
         }
     }

@@ -400,7 +400,9 @@ public final class MainActivity extends Activity {
         addStackSpacer(g2);
         g2.addView(M3Components.createSliderRow(
                 this, theme, density, MaterialYouTheme.POS_BOTTOM,
-                "Auto-hide timeout", 15, 80, Math.round(prefs.getAutoHideMs() / 100f),
+                "Auto-hide after lift",
+                "Counts down only after your finger lifts off",
+                10, 80, Math.round(prefs.getAutoHideMs() / 100f),
                 v -> String.format("%.1f s", v / 10f),
                 v -> prefs.setAutoHideMs(v * 100)));
         col.addView(g2);
