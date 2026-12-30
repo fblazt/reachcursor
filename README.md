@@ -15,7 +15,7 @@ A lightweight, zero-bloat Android Accessibility Service for one-handed reachabil
 
 - `android:canRetrieveWindowContent="false"` — never reads on-screen text or view hierarchies.
 - **Zero `INTERNET` permission** and **zero `SYSTEM_ALERT_WINDOW` permission** (only `VIBRATE` for haptics).
-- Built directly on Android framework APIs with zero runtime library dependencies (~58 KB minified release APK).
+- Built in **Kotlin** with official **Jetpack Compose Material 3** for the UI and zero-dependency framework `Canvas` overlays for the Accessibility Service (~1.73 MB R8-minified release APK; `Log.v`/`d`/`i` stripped in release builds).
 
 ## Requirements
 
