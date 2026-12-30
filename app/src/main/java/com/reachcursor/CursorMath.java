@@ -130,6 +130,20 @@ public final class CursorMath {
         return x >= left && x <= right && y >= top && y <= bottom;
     }
 
+    /**
+     * Clamps the top-edge dwell progress ring center inside the display with marginPx
+     * so the circular arc never clips off the top/side screen bezels when cursorY <= 3dp.
+     */
+    public static float[] computeDwellRingCenter(
+            float cursorX, float cursorY, float radiusPx, float marginPx, int screenW, int screenH) {
+        float pad = Math.max(0f, radiusPx) + Math.max(0f, marginPx);
+        float minX = Math.min(pad, screenW / 2f);
+        float maxX = Math.max(minX, screenW - pad);
+        float minY = Math.min(pad, screenH / 2f);
+        float maxY = Math.max(minY, screenH - pad);
+        return new float[] {clamp(cursorX, minX, maxX), clamp(cursorY, minY, maxY)};
+    }
+
     public static int resolveTopEdgeZone(float cursorX, int screenW) {
         return cursorX < (screenW / 2f) ? TOP_EDGE_NOTIFICATIONS : TOP_EDGE_QUICK_SETTINGS;
     }

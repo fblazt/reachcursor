@@ -129,6 +129,25 @@ public final class CursorMathTest {
     }
 
     @Test
+    public void testDwellRingCenter() {
+        float[] topClamped = CursorMath.computeDwellRingCenter(300f, 0f, 63f, 12f, 1080, 2400);
+        assertEquals("dwell ring x untouched inside", 300f, topClamped[0], EPS);
+        assertEquals("dwell ring y clamped below top bezel", 75f, topClamped[1], EPS);
+
+        float[] topLeftCorner = CursorMath.computeDwellRingCenter(10f, 2f, 63f, 12f, 1080, 2400);
+        assertEquals("dwell ring x clamped left", 75f, topLeftCorner[0], EPS);
+        assertEquals("dwell ring y clamped top", 75f, topLeftCorner[1], EPS);
+
+        float[] topRightCorner = CursorMath.computeDwellRingCenter(1070f, 5f, 63f, 12f, 1080, 2400);
+        assertEquals("dwell ring x clamped right", 1005f, topRightCorner[0], EPS);
+        assertEquals("dwell ring y clamped top right", 75f, topRightCorner[1], EPS);
+
+        float[] interior = CursorMath.computeDwellRingCenter(540f, 600f, 63f, 12f, 1080, 2400);
+        assertEquals("dwell ring interior x", 540f, interior[0], EPS);
+        assertEquals("dwell ring interior y", 600f, interior[1], EPS);
+    }
+
+    @Test
     public void testTopEdgeZone() {
         assertEquals(
                 "left top -> notifications",

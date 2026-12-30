@@ -234,11 +234,13 @@ public final class CursorOverlayView extends View {
             }
         }
 
-        // 2. Top-edge dwell progress ring
+        // 2. Top-edge dwell progress ring (clamped inside screen bezels)
         if (dwellProgress > 0f) {
             float r = 21f * density;
-            dwellRect.set(cursorX - r, cursorY - r, cursorX + r, cursorY + r);
-            canvas.drawCircle(cursorX, cursorY, r, dwellTrackPaint);
+            float[] center = CursorMath.computeDwellRingCenter(
+                    cursorX, cursorY, r, 4f * density, getWidth(), getHeight());
+            dwellRect.set(center[0] - r, center[1] - r, center[0] + r, center[1] + r);
+            canvas.drawCircle(center[0], center[1], r, dwellTrackPaint);
             canvas.drawArc(dwellRect, -90f, 360f * dwellProgress, false, dwellArcPaint);
         }
 
