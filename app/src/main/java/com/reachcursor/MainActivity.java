@@ -30,6 +30,7 @@ import android.widget.TextView;
 public final class MainActivity extends Activity {
 
     private static final String TAG = "ReachCursor";
+    private static final String STATE_ACTIVE_TAB = "active_tab";
     private static final int TAB_HOME = 0;
     private static final int TAB_SETTINGS = 1;
 
@@ -66,6 +67,9 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (savedInstanceState != null) {
+            activeTab = savedInstanceState.getInt(STATE_ACTIVE_TAB, TAB_HOME);
+        }
         prefs = new Prefs(this);
         theme = MaterialYouTheme.from(this);
         density = getResources().getDisplayMetrics().density;
@@ -108,9 +112,15 @@ public final class MainActivity extends Activity {
 
         setContentView(outerRoot);
         applySystemBarAppearance();
-        selectTab(TAB_HOME);
+        selectTab(activeTab);
         refreshServiceStatus();
         refreshEdgeGuides();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(STATE_ACTIVE_TAB, activeTab);
     }
 
     @Override
@@ -175,25 +185,20 @@ public final class MainActivity extends Activity {
         // Top-Target Playground Card
         col.addView(buildPlaygroundCard());
 
-        // Hold Behavior Segmented Bar
-        col.addView(M3Components.createSectionHeader(this, theme, density, "Hold behavior"));
-        col.addView(M3Components.createSegmentedMode(this, theme, density, prefs.getHoldMode(),
-                prefs::setHoldMode));
-
         // Quick Toggles Expressive Stack
         col.addView(M3Components.createSectionHeader(this, theme, density, "Quick toggles"));
         LinearLayout stack = makeStack();
         stack.addView(M3Components.createSwitchRow(
                 this, theme, density, MaterialYouTheme.POS_TOP,
                 "Top-edge shade dwell",
-                "Dwell at top edge for Notifications or Quick Settings",
+                "Hold pointer at top edge for Notifications or Quick Settings",
                 prefs.isTopEdgeDwellEnabled(),
                 prefs::setTopEdgeDwellEnabled));
         addStackSpacer(stack);
         stack.addView(M3Components.createSwitchRow(
                 this, theme, density, MaterialYouTheme.POS_BOTTOM,
                 "Edge zone guides",
-                "Shown inside ReachCursor to preview edge zones",
+                "Preview left and right swipe zones inside ReachCursor",
                 prefs.isEdgeHintEnabled(),
                 enabled -> {
                     prefs.setEdgeHintEnabled(enabled);
@@ -225,7 +230,8 @@ public final class MainActivity extends Activity {
         wifi.setOrientation(LinearLayout.VERTICAL);
         wifi.setGravity(Gravity.CENTER_VERTICAL);
         wifi.setPadding(dp(14), dp(12), dp(14), dp(12));
-        wifi.setBackground(MaterialYouTheme.roundedRect(theme.primaryContainer, 24f * density));
+        wifi.setBackground(MaterialYouTheme.rippleRoundedRect(
+                theme.primaryContainer, theme.onPrimaryContainer, 24f * density));
         wifi.setContentDescription("mock_wifi_tile");
         wifi.setClickable(true);
         wifi.addView(M3Components.makeText(this, "Mock Wi-Fi", 14f, true, theme.onPrimaryContainer));
@@ -236,7 +242,7 @@ public final class MainActivity extends Activity {
         attachMockTouchHandler(wifi, true);
         mockWifiTile = wifi;
 
-        LinearLayout.LayoutParams wLp = new LinearLayout.LayoutParams(0, dp(74), 1f);
+        LinearLayout.LayoutParams wLp = new LinearLayout.LayoutParams(0, dp(78), 1f);
         wLp.rightMargin = dp(6);
         tileRow.addView(wifi, wLp);
 
@@ -245,7 +251,8 @@ public final class MainActivity extends Activity {
         notif.setOrientation(LinearLayout.VERTICAL);
         notif.setGravity(Gravity.CENTER_VERTICAL);
         notif.setPadding(dp(14), dp(12), dp(14), dp(12));
-        notif.setBackground(MaterialYouTheme.roundedRect(theme.surfaceContainerHigh, 24f * density));
+        notif.setBackground(MaterialYouTheme.rippleRoundedRect(
+                theme.surfaceContainerHigh, theme.onSurface, 24f * density));
         notif.setContentDescription("mock_notif_tile");
         notif.setClickable(true);
         notif.addView(M3Components.makeText(this, "Notification", 14f, true, theme.onSurface));
@@ -254,12 +261,12 @@ public final class MainActivity extends Activity {
         notif.addView(mockNotifStatus);
         attachMockTouchHandler(notif, false);
 
-        LinearLayout.LayoutParams nLp = new LinearLayout.LayoutParams(0, dp(74), 1f);
+        LinearLayout.LayoutParams nLp = new LinearLayout.LayoutParams(0, dp(78), 1f);
         nLp.leftMargin = dp(6);
         tileRow.addView(notif, nLp);
 
         playgroundFeedback = M3Components.makeText(
-                this, "Ready · Summon cursor from an edge to test", 12f, false, theme.onSurfaceVariant);
+                this, "Ready · Swipe inward from an edge to test", 12f, false, theme.onSurfaceVariant);
         playgroundFeedback.setPadding(dp(12), dp(9), dp(12), dp(9));
         playgroundFeedback.setBackground(MaterialYouTheme.roundedRect(theme.surfaceContainer, 16f * density));
         LinearLayout.LayoutParams fbLp = new LinearLayout.LayoutParams(
@@ -322,8 +329,10 @@ public final class MainActivity extends Activity {
                             wifiOn = !wifiOn;
                             String msg = "TAP #" + wifiTapCount + " (" + (wifiOn ? "ON" : "OFF") + ")";
                             mockWifiStatus.setText((wifiOn ? "On" : "Off") + " · Tap #" + wifiTapCount);
-                            mockWifiTile.setBackground(MaterialYouTheme.roundedRect(
-                                    wifiOn ? theme.primaryContainer : theme.surfaceContainerHigh, 24f * density));
+                            mockWifiTile.setBackground(MaterialYouTheme.rippleRoundedRect(
+                                    wifiOn ? theme.primaryContainer : theme.surfaceContainerHigh,
+                                    wifiOn ? theme.onPrimaryContainer : theme.onSurface,
+                                    24f * density));
                             playgroundFeedback.setBackground(
                                     MaterialYouTheme.roundedRect(theme.secondaryContainer, 16f * density));
                             playgroundFeedback.setTextColor(theme.onSecondaryContainer);
@@ -369,7 +378,7 @@ public final class MainActivity extends Activity {
         LinearLayout g1 = makeStack();
         g1.addView(M3Components.createSwitchRow(
                 this, theme, density, MaterialYouTheme.POS_TOP,
-                "Left edge trigger", "Bottom-left swipe zone",
+                "Left edge trigger", "Swipe inward from the bottom-left edge",
                 prefs.isLeftEdgeEnabled(),
                 v -> {
                     prefs.setLeftEdgeEnabled(v);
@@ -378,7 +387,7 @@ public final class MainActivity extends Activity {
         addStackSpacer(g1);
         g1.addView(M3Components.createSwitchRow(
                 this, theme, density, MaterialYouTheme.POS_MIDDLE,
-                "Right edge trigger", "Bottom-right swipe zone",
+                "Right edge trigger", "Swipe inward from the bottom-right edge",
                 prefs.isRightEdgeEnabled(),
                 v -> {
                     prefs.setRightEdgeEnabled(v);
@@ -388,7 +397,7 @@ public final class MainActivity extends Activity {
         g1.addView(M3Components.createSliderRow(
                 this, theme, density, MaterialYouTheme.POS_MIDDLE,
                 "Trigger zone height",
-                "Edge swipe strip height (best \u2264 200 dp with gesture nav)",
+                "Keep compact to avoid gesture-back conflicts",
                 Prefs.MIN_TRIGGER_HEIGHT_DP, Prefs.MAX_TRIGGER_HEIGHT_DP, prefs.getTriggerHeightDp(),
                 v -> v + " dp",
                 v -> {
@@ -398,7 +407,9 @@ public final class MainActivity extends Activity {
         addStackSpacer(g1);
         g1.addView(M3Components.createSliderRow(
                 this, theme, density, MaterialYouTheme.POS_BOTTOM,
-                "Bottom edge offset", 20, 160, prefs.getBottomOffsetDp(),
+                "Bottom edge offset",
+                "Distance above the bottom navigation bar",
+                20, 160, prefs.getBottomOffsetDp(),
                 v -> v + " dp",
                 v -> {
                     prefs.setBottomOffsetDp(v);
@@ -411,14 +422,16 @@ public final class MainActivity extends Activity {
         LinearLayout g2 = makeStack();
         g2.addView(M3Components.createSliderRow(
                 this, theme, density, MaterialYouTheme.POS_TOP,
-                "Cursor speed multiplier", 10, 30, Math.round(prefs.getSpeedMultiplier() * 10f),
+                "Cursor speed multiplier",
+                "How fast the pointer moves relative to your thumb",
+                10, 30, Math.round(prefs.getSpeedMultiplier() * 10f),
                 v -> String.format("%.1f\u00D7", v / 10f),
                 v -> prefs.setSpeedMultiplier(v / 10f)));
         addStackSpacer(g2);
         g2.addView(M3Components.createSliderRow(
                 this, theme, density, MaterialYouTheme.POS_MIDDLE,
                 "Auto-hide after lift",
-                "Counts down only after your finger lifts off",
+                "Countdown starts only after your finger lifts",
                 10, 80, Math.round(prefs.getAutoHideMs() / 100f),
                 v -> String.format("%.1f s", v / 10f),
                 v -> prefs.setAutoHideMs(v * 100)));
@@ -426,7 +439,7 @@ public final class MainActivity extends Activity {
         g2.addView(M3Components.createSliderRow(
                 this, theme, density, MaterialYouTheme.POS_BOTTOM,
                 "Top-edge dwell delay",
-                "Hold cursor at top edge for Notifications or Quick Settings",
+                "Pause at top edge for Notifications or Quick Settings",
                 Prefs.MIN_TOP_DWELL_DURATION_MS / 50,
                 Prefs.MAX_TOP_DWELL_DURATION_MS / 50,
                 Math.round(prefs.getTopDwellDurationMs() / 50f),
@@ -438,9 +451,19 @@ public final class MainActivity extends Activity {
         col.addView(M3Components.createSectionHeader(this, theme, density, "Hold & drag"));
         LinearLayout g3 = makeStack();
         LinearLayout segWrap = new LinearLayout(this);
-        segWrap.setPadding(dp(14), dp(12), dp(14), dp(12));
+        segWrap.setOrientation(LinearLayout.VERTICAL);
+        segWrap.setPadding(dp(18), dp(14), dp(18), dp(14));
         segWrap.setBackground(MaterialYouTheme.groupedRowBackground(
                 theme.surfaceContainer, MaterialYouTheme.POS_TOP, 24f * density, 4f * density));
+        segWrap.addView(M3Components.makeText(this, "Hold mode", 15f, true, theme.onSurface));
+        TextView modeSub = M3Components.makeText(
+                this,
+                "Auto uses real-time hold on Android 16+ with fixed fallback",
+                12f,
+                false,
+                theme.onSurfaceVariant);
+        modeSub.setPadding(0, dp(2), 0, dp(10));
+        segWrap.addView(modeSub);
         segWrap.addView(M3Components.createSegmentedMode(this, theme, density, prefs.getHoldMode(),
                 prefs::setHoldMode), new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -448,13 +471,17 @@ public final class MainActivity extends Activity {
         addStackSpacer(g3);
         g3.addView(M3Components.createSliderRow(
                 this, theme, density, MaterialYouTheme.POS_MIDDLE,
-                "Hold trigger delay", 150, 600, prefs.getHoldDelayMs(),
+                "Hold trigger delay",
+                "How long to hold the tracker before pressing",
+                150, 600, prefs.getHoldDelayMs(),
                 v -> v + " ms",
                 prefs::setHoldDelayMs));
         addStackSpacer(g3);
         g3.addView(M3Components.createSliderRow(
                 this, theme, density, MaterialYouTheme.POS_BOTTOM,
-                "Fixed long-press fallback", 400, 1200, prefs.getFixedLongPressMs(),
+                "Fixed long-press fallback",
+                "Press duration used in Fixed mode or on Android 14–15",
+                400, 1200, prefs.getFixedLongPressMs(),
                 v -> v + " ms",
                 prefs::setFixedLongPressMs));
         col.addView(g3);

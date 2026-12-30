@@ -22,6 +22,7 @@ public final class M3SliderView extends View {
     private final int min;
     private final int max;
     private int value;
+    private boolean dragging = false;
     private OnValueChangeListener listener;
 
     private final Paint activePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -59,7 +60,7 @@ public final class M3SliderView extends View {
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int w = MeasureSpec.getSize(widthMeasureSpec);
-        setMeasuredDimension(w, Math.round(32f * density));
+        setMeasuredDimension(w, Math.round(44f * density));
     }
 
     @Override
@@ -70,8 +71,8 @@ public final class M3SliderView extends View {
         float cy = h / 2f;
         float trackH = 12f * density;
         float trackR = trackH / 2f;
-        float handleW = 4f * density;
-        float handleH = 24f * density;
+        float handleW = (dragging ? 5.5f : 4f) * density;
+        float handleH = (dragging ? 26f : 24f) * density;
         float gap = 5f * density;
         float padH = 4f * density;
 
@@ -105,10 +106,21 @@ public final class M3SliderView extends View {
     public boolean onTouchEvent(MotionEvent event) {
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
+            if (!dragging) {
+                dragging = true;
+                invalidate();
+            }
             if (getParent() != null) {
                 getParent().requestDisallowInterceptTouchEvent(true);
             }
             updateFromTouchX(event.getX());
+            return true;
+        }
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            if (dragging) {
+                dragging = false;
+                invalidate();
+            }
             return true;
         }
         return super.onTouchEvent(event);

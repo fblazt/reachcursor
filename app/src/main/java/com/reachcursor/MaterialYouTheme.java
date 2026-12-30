@@ -1,9 +1,12 @@
 package com.reachcursor;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.content.res.Resources;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 
 /**
  * Single source of truth for Material You (Material 3 Expressive) Light & Dark tokens.
@@ -157,6 +160,31 @@ public final class MaterialYouTheme {
         d.setStroke(strokeWidthPx, strokeColor);
         d.setCornerRadius(radiusPx);
         return d;
+    }
+
+    public static RippleDrawable rippleRoundedRect(
+            int fillColor, int rippleBaseColor, float radiusPx) {
+        Drawable content = roundedRect(fillColor, radiusPx);
+        Drawable mask = roundedRect(0xFFFFFFFF, radiusPx);
+        return new RippleDrawable(ColorStateList.valueOf(withAlpha(rippleBaseColor, 36)), content, mask);
+    }
+
+    public static RippleDrawable rippleCornerRadii(
+            int fillColor, int rippleBaseColor, float tl, float tr, float br, float bl) {
+        GradientDrawable content = new GradientDrawable();
+        content.setColor(fillColor);
+        content.setCornerRadii(new float[] {tl, tl, tr, tr, br, br, bl, bl});
+        GradientDrawable mask = new GradientDrawable();
+        mask.setColor(0xFFFFFFFF);
+        mask.setCornerRadii(new float[] {tl, tl, tr, tr, br, br, bl, bl});
+        return new RippleDrawable(ColorStateList.valueOf(withAlpha(rippleBaseColor, 36)), content, mask);
+    }
+
+    public static RippleDrawable rippleGroupedRowBackground(
+            int fillColor, int rippleBaseColor, int position, float outerRadiusPx, float innerRadiusPx) {
+        Drawable content = groupedRowBackground(fillColor, position, outerRadiusPx, innerRadiusPx);
+        Drawable mask = groupedRowBackground(0xFFFFFFFF, position, outerRadiusPx, innerRadiusPx);
+        return new RippleDrawable(ColorStateList.valueOf(withAlpha(rippleBaseColor, 36)), content, mask);
     }
 
     public static GradientDrawable groupedRowBackground(

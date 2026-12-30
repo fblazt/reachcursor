@@ -6,6 +6,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
 
 /**
  * Custom Material 3 pill toggle switch (50x30 dp track, 24 dp checkmark thumb when checked,
@@ -70,6 +71,14 @@ public final class M3SwitchView extends View {
         if (listener != null) {
             listener.onCheckedChanged(checked);
         }
+    }
+
+    @Override
+    public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
+        super.onInitializeAccessibilityNodeInfo(info);
+        info.setClassName("android.widget.Switch");
+        info.setCheckable(true);
+        info.setChecked(checked);
     }
 
     @Override
